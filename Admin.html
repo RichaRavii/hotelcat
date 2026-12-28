@@ -610,8 +610,13 @@ async function reload(){
   LAST_LOAD = new Date();
   $('updated-label').textContent = 'อัปเดต ' + LAST_LOAD.toTimeString().slice(0, 5) + ' น.';
   $('me').textContent = ME.name + (ME.role === 'admin' ? ' · แอดมิน' : ' · พนักงาน');
+  $('me').innerHTML = esc(ME.name + (ME.role === 'admin' ? ' · แอดมิน' : ' · พนักงาน')) + `<br><a href="#" class="small" onclick="showWhatsNew();return false">เวอร์ชัน ${VER_LABEL(ADMIN_BUILD)} · มีอะไรใหม่</a>`;
   const vb = $('ver-banner');
-  if(Number(DB.version) !== APP_VERSION){
+  if(Number(DB.build || 0) !== ADMIN_BUILD){
+    vb.innerHTML = Number(DB.build || 0) > ADMIN_BUILD ? '<span>หน้านี้มีเวอร์ชันใหม่กว่า</span><button class="btn sm" type="button" onclick="location.reload()">โหลดหน้าใหม่</button>'
+      : `<span>Apps Script ยังไม่ได้อัปเดต (หน้าเว็บ ${VER_LABEL(ADMIN_BUILD)} · Apps Script ${DB.build ? VER_LABEL(DB.build) : 'รุ่นเก่า'}) — วาง Code.gs ใหม่แล้ว Deploy เป็น "เวอร์ชันใหม่"</span>`;
+    vb.hidden = false;
+  } else if(Number(DB.version) !== APP_VERSION){
     vb.innerHTML = Number(DB.version) > APP_VERSION ? '<span>หน้านี้มีเวอร์ชันใหม่กว่า</span><button class="btn sm" type="button" onclick="location.reload()">โหลดหน้าใหม่</button>'
       : '<span>ระบบหลังบ้าน (Apps Script) ยังเป็นเวอร์ชันเก่า บางเมนูอาจใช้ไม่ได้ — ให้เจ้าของ Deploy เวอร์ชันใหม่</span>';
     vb.hidden = false;
@@ -631,6 +636,23 @@ function renderAll(){
 }
 // ---------- v6 navigation (sidebar on computers, bottom bar on phones)
 const APP_VERSION = 7;
+// ---------- version + what's new (newest first). Bump ADMIN_BUILD here AND in Code.gs on every back-office release.
+const ADMIN_BUILD = 84;
+const VER_LABEL = b => (b / 10).toFixed(1);
+const CHANGELOG = [
+  {v:84, d:'28 ธ.ค. 69', items:['บันทึกการดูกล้อง: ลูกค้าดูกี่ครั้ง วันไหน กี่นาที (ปุ่ม "ประวัติการดู" ในการ์ดห้อง)', 'มอนิเตอร์ทุกห้องบนมือถือ (ปุ่ม 📺 ดูทุกกล้อง) พร้อมปุ่มพักภาพ/เปิดภาพ', 'คัดลอกลิงก์เดิมได้ทุกเมื่อ ลูกค้าที่ดูอยู่ไม่หลุด', 'ลิงก์เดียวดูได้ไม่จำกัดเครื่อง', 'ข้อความส่งลิงก์แบบใหม่ + ปุ่มส่งทาง LINE บนมือถือ', 'บอกเวอร์ชันและแจ้งเตือนเมื่อ Apps Script ยังไม่ได้อัปเดต']},
+  {v:83, d:'28 ธ.ค. 69', items:['ลิงก์ดูกล้องสั้นลง (camera.richacat.com)', 'แก้ลิงก์เปิดไม่ได้เมื่อชื่อน้องเป็นภาษาไทย']},
+  {v:82, d:'28 ธ.ค. 69', items:['เพิ่ม / แก้ไข / ลบ กล้อง และรุ่นกล้อง', 'ปิดภาพอัตโนมัติเมื่อห้องเดียวกันมีสถานะเข้าพัก 2 บ้าน']},
+  {v:80, d:'28 ธ.ค. 69', items:['ระบบกล้องดูน้องออนไลน์: ลูกค้าดูได้เฉพาะห้องตัวเองระหว่างเข้าพัก · เช็คเอาท์/ยกเลิก/ย้ายห้อง ตัดสิทธิ์เอง', 'ปุ่มพักภาพ (เข้าห้อง) และปิดการดูของลูกค้าทุกห้อง']},
+  {v:71, d:'28 ธ.ค. 69', items:['หน้าเว็บแสดง "ว่างอยู่นะ · คืนนี้ยังมีห้อง" อัปเดตเองทุกนาที']},
+  {v:70, d:'ธ.ค. 69', items:['ระบบความปลอดภัย: บันทึกความปลอดภัย, หยุดล็อกอินเมื่อมีคนเดา PIN, เตือน PIN อ่อน, กันสแปมการจอง']},
+  {v:60, d:'ธ.ค. 69', items:['เช็กห้องว่างและจองออนไลน์ 3 ขั้นตอน, เปิด/ปิดรับจอง, หน้าวันนี้, สถิติเข้าชมเว็บ']}
+];
+function showWhatsNew(){
+  openModal('whatsnew', () => head('🆕 มีอะไรใหม่', 'หลังบ้านเวอร์ชัน ' + VER_LABEL(ADMIN_BUILD) + (DB && DB.build ? ' · Apps Script ' + VER_LABEL(DB.build) : ' · Apps Script ยังไม่ได้อัปเดต')) + `<div class="mb">
+    ${CHANGELOG.map(c => `<div style="margin-bottom:12px"><b>เวอร์ชัน ${VER_LABEL(c.v)}</b> <span class="small muted">· ${esc(c.d)}</span><ul style="margin:4px 0 0;padding-left:20px">${c.items.map(i => `<li class="small">${esc(i)}</li>`).join('')}</ul></div>`).join('')}</div>`, 'sm');
+}
+
 const ICONS = {
   today:'<path d="M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/>',
   bookings:'<path d="M8 6h13M8 12h13M8 18h13M3.5 6h.01M3.5 12h.01M3.5 18h.01"/>',
@@ -1488,7 +1510,7 @@ async function renderCams(){
       <button class="btn sm" type="button" onclick="camStaffMonitor()">📺 ดูทุกกล้อง</button>
       ${admin ? (f.enabled && f.customer ? `<button class="btn sm" type="button" style="background:var(--rose)" onclick="camFlags('N')">⛔ ปิดการดูของลูกค้าทุกห้อง</button>` : `<button class="btn ok sm" type="button" onclick="camFlags('Y')">เปิดให้ลูกค้าดูได้</button>`) : ''}</div>
       <div class="small muted" style="margin-top:8px">ลูกค้าดูได้เฉพาะห้องของตัวเอง ระหว่างสถานะ <b>เข้าพัก</b> เท่านั้น · เช็คเอาท์ / ยกเลิก / ย้ายห้อง ระบบตัดสิทธิ์เอง · กด <b>พักภาพ</b> ทุกครั้งก่อนเข้าไปในห้อง
-      ${r.health_at ? '<br>ตัวกลางรายงานล่าสุด ' + esc(stamp(r.health_at)) : ''}</div>
+      ${r.health_at ? '<br>ตัวกลางรายงานล่าสุด ' + esc(stamp(r.health_at)) : ''} · <a href="#" onclick="showWhatsNew();return false">เวอร์ชัน ${VER_LABEL(ADMIN_BUILD)} · มีอะไรใหม่</a></div>
       ${!r.gateway_ready ? '<div class="small" style="margin-top:8px;color:var(--rose)">ยังไม่ได้ตั้งรหัสเชื่อมตัวกลาง (CAM_GATEWAY_SECRET) ใน Apps Script</div>' : ''}</div>
     <div class="grid2">${cards || '<div class="card empty">ยังไม่มีกล้อง' + (admin ? ' — กด ＋ เพิ่มกล้อง' : '') + '</div>'}</div>
     ${admin ? '<div class="row" style="margin-top:12px"><button class="btn" type="button" onclick="camEdit(\'\')">＋ เพิ่มกล้อง</button></div>' : ''}`;
