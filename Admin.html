@@ -1484,12 +1484,20 @@ async function renderCams(){
   }).join('');
   v.innerHTML = `
     <div class="card"><div class="row" style="align-items:center;gap:10px;flex-wrap:wrap"><h3 style="margin:0">📷 กล้องดูน้องออนไลน์</h3>${chip(flagTxt)}<span class="sp"></span>
+      <button class="btn sm" type="button" onclick="camStaffMonitor()">📺 ดูทุกกล้อง</button>
       ${admin ? (f.enabled && f.customer ? `<button class="btn sm" type="button" style="background:var(--rose)" onclick="camFlags('N')">⛔ ปิดการดูของลูกค้าทุกห้อง</button>` : `<button class="btn ok sm" type="button" onclick="camFlags('Y')">เปิดให้ลูกค้าดูได้</button>`) : ''}</div>
       <div class="small muted" style="margin-top:8px">ลูกค้าดูได้เฉพาะห้องของตัวเอง ระหว่างสถานะ <b>เข้าพัก</b> เท่านั้น · เช็คเอาท์ / ยกเลิก / ย้ายห้อง ระบบตัดสิทธิ์เอง · กด <b>พักภาพ</b> ทุกครั้งก่อนเข้าไปในห้อง
       ${r.health_at ? '<br>ตัวกลางรายงานล่าสุด ' + esc(stamp(r.health_at)) : ''}</div>
       ${!r.gateway_ready ? '<div class="small" style="margin-top:8px;color:var(--rose)">ยังไม่ได้ตั้งรหัสเชื่อมตัวกลาง (CAM_GATEWAY_SECRET) ใน Apps Script</div>' : ''}</div>
     <div class="grid2">${cards || '<div class="card empty">ยังไม่มีกล้อง' + (admin ? ' — กด ＋ เพิ่มกล้อง' : '') + '</div>'}</div>
     ${admin ? '<div class="row" style="margin-top:12px"><button class="btn" type="button" onclick="camEdit(\'\')">＋ เพิ่มกล้อง</button></div>' : ''}`;
+}
+// all-room monitor for staff (phone or computer): one-time ticket -> camera site keeps a 12-hour staff session
+async function camStaffMonitor(){
+  const w = window.open('', '_blank');                        // open now (popup blockers), fill the address when the ticket arrives
+  const r = await api({action:'camStaffTicket'});
+  if(!r.ok){ if(w) w.close(); return; }
+  if(w){ w.opener = null; w.location.replace(r.link); } else location.href = r.link;
 }
 async function camAct(action, room){
   if(action === 'camPause' && !confirm('พักภาพห้อง ' + room + '? ลูกค้าจะเห็นข้อความว่าเจ้าหน้าที่กำลังดูแลห้อง')) return;
