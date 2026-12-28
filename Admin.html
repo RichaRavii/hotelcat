@@ -1473,7 +1473,8 @@ async function renderCams(){
       <div class="row" style="align-items:center;gap:8px"><h3 style="margin:0">ห้อง ${esc(c.room)}</h3>${c.model ? `<span class="small muted">${esc(c.model)}</span>` : ''}${chip(CAM_HEALTH[c.health] || CAM_HEALTH.unknown)}
         ${c.paused ? chip(['พักภาพอยู่', 'var(--amber-soft)', 'var(--amber)']) : ''}${c.conflict ? chip(['ปิดภาพอัตโนมัติ', 'var(--rose-soft)', 'var(--rose)']) : ''}${!c.enabled ? chip(['ปิดใช้งาน', 'var(--grey-soft)', 'var(--muted)']) : ''}</div>
       ${c.conflict ? `<div class="small" style="color:var(--rose);margin-top:6px">⚠️ ห้องนี้มีน้องสถานะ "เข้าพัก" มากกว่า 1 บ้าน ระบบปิดภาพไว้เพื่อไม่ให้บ้านอื่นเห็น — เช็คเอาท์บ้านที่กลับไปแล้ว ภาพจะกลับมาเอง</div>` : ''}
-      <div class="small muted" style="margin:6px 0 10px">${bk ? `เข้าพัก: <b>${esc(catNames(bk))}</b> · ${esc(bk.booking_id)} · ลิงก์ดูกล้อง ${c.link_active ? '<b style="color:var(--sage)">ส่งแล้ว</b>' : 'ยังไม่ได้ส่ง'}` : 'ไม่มีน้องเข้าพัก'}</div>
+      <div class="small muted" style="margin:6px 0 10px">${bk ? `เข้าพัก: <b>${esc(catNames(bk))}</b> · ${esc(bk.booking_id)} · ลิงก์ดูกล้อง ${c.link_active ? '<b style="color:var(--sage)">ส่งแล้ว</b>' : 'ยังไม่ได้ส่ง'}` : 'ไม่มีน้องเข้าพัก'}
+        ${bk ? `<br>👀 ${c.views ? `ลูกค้าดูแล้ว <b>${c.views.count}</b> ครั้ง · รวม ${Math.max(1, Math.round(c.views.seconds / 60))} นาที · ล่าสุด ${esc(new Date(c.views.last).toLocaleString('th-TH', {day:'numeric', month:'short', hour:'2-digit', minute:'2-digit', timeZone:'Asia/Bangkok'}))} น. <a href="#" onclick="camViewLog('${esc(bk.booking_id)}');return false">ประวัติการดู</a>` : 'ยังไม่มีการเปิดดู'}` : ''}</div>
       <div class="row" style="gap:8px;flex-wrap:wrap">
         <button class="btn ${c.paused ? 'ok' : 'sec'} sm" type="button" onclick="camAct('${c.paused ? 'camResume' : 'camPause'}','${esc(c.room)}')">${c.paused ? '▶ เปิดภาพต่อ' : '⏸ พักภาพ (เข้าห้อง)'}</button>
         ${bk && c.link_active ? `<button class="btn sm" type="button" onclick="camCopyFor('${esc(bk.booking_id)}')">📋 คัดลอกลิงก์</button>` : ''}
@@ -1498,6 +1499,17 @@ async function camStaffMonitor(){
   const r = await api({action:'camStaffTicket'});
   if(!r.ok){ if(w) w.close(); return; }
   if(w){ w.opener = null; w.location.replace(r.link); } else location.href = r.link;
+}
+async function camViewLog(id){
+  const r = await api({action:'camViewLog', booking_id:id});
+  if(!r.ok) return;
+  const byDate = {};
+  r.views.forEach(v => (byDate[v.date] = byDate[v.date] || []).push(v));
+  openModal('camviews', () => head('👀 ประวัติการดูกล้อง', esc(id) + ' · ' + r.views.length + ' ครั้ง · ' + r.minutes + ' นาที · ' + r.devices + ' เครื่อง') + `<div class="mb">
+    ${Object.keys(byDate).sort().reverse().map(d => `<div style="margin-bottom:12px"><b>${esc(dLong(d))}</b> <span class="small muted">· ${byDate[d].length} ครั้ง · ${byDate[d].reduce((t, v) => t + v.minutes, 0)} นาที</span>
+      <div class="tbl-wrap"><table class="t"><thead><tr><th>เวลา</th><th class="num">นาน</th><th>เครื่อง</th><th>ห้อง</th></tr></thead><tbody>
+      ${byDate[d].map(v => `<tr><td>${esc(v.start)}–${esc(v.end)}</td><td class="num">${v.minutes} นาที</td><td>${esc(v.device)}</td><td>${esc(v.room)}</td></tr>`).join('')}</tbody></table></div></div>`).join('') || '<div class="muted">ยังไม่มีการเปิดดู</div>'}
+    <div class="small muted">นับ 1 ครั้ง = เปิดดูต่อเนื่อง (ปิดเกิน 2 นาทีแล้วเปิดใหม่นับครั้งใหม่) · เครื่อง A/B = แยกตามอุปกรณ์ที่เปิด · ไม่เก็บข้อมูลส่วนตัวของผู้ดู</div></div>`, 'sm');
 }
 async function camAct(action, room){
   if(action === 'camPause' && !confirm('พักภาพห้อง ' + room + '? ลูกค้าจะเห็นข้อความว่าเจ้าหน้าที่กำลังดูแลห้อง')) return;
