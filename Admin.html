@@ -1452,7 +1452,7 @@ function renderMoney(){
 
 // ---------- SETTINGS (admin)
 const SETTING_LABELS = [['hotel_name', 'ชื่อโรงแรม'], ['tagline', 'ข้อความใต้ชื่อ'], ['phone', 'เบอร์โทรโรงแรม'], ['line_oa', 'LINE โรงแรม'], ['checkin_time', 'เวลาเช็คอินปกติ'], ['checkout_time', 'เวลาเช็คเอาท์ปกติ'],
-  ['points_per', 'ใช้จ่ายกี่บาท = 1 แต้ม'], ['grace_hours', 'รับกลับช้าได้กี่ ชม. ไม่คิดเพิ่ม (1 วัน = 24 ชม.)'], ['analytics_keep_days', 'เก็บข้อมูลเข้าชมเว็บแบบละเอียด (วัน, อย่างน้อย 31)'], ['camera_link_base', 'ที่อยู่เว็บดูกล้อง (https://...)'], ['camera_max_devices', 'ลิงก์ดูกล้อง 1 ลิงก์ เปิดได้กี่เครื่อง'], ['amenities', 'สิ่งที่รวมในราคา (คั่นด้วย ,)', 1], ['traits', 'ตัวเลือกนิสัย (คั่นด้วย ,)', 1], ['breeds', 'สายพันธุ์ (คั่นด้วย ,)', 1], ['register_note', 'ข้อความบนหน้าลงทะเบียน', 1], ['terms', 'ข้อความยินยอม', 1]];
+  ['points_per', 'ใช้จ่ายกี่บาท = 1 แต้ม'], ['grace_hours', 'รับกลับช้าได้กี่ ชม. ไม่คิดเพิ่ม (1 วัน = 24 ชม.)'], ['analytics_keep_days', 'เก็บข้อมูลเข้าชมเว็บแบบละเอียด (วัน, อย่างน้อย 31)'], ['camera_link_base', 'ที่อยู่เว็บดูกล้อง (https://...)'], ['camera_max_devices', 'ลิงก์ดูกล้อง 1 ลิงก์ เปิดได้กี่เครื่อง (0 = ไม่จำกัด)'], ['amenities', 'สิ่งที่รวมในราคา (คั่นด้วย ,)', 1], ['traits', 'ตัวเลือกนิสัย (คั่นด้วย ,)', 1], ['breeds', 'สายพันธุ์ (คั่นด้วย ,)', 1], ['register_note', 'ข้อความบนหน้าลงทะเบียน', 1], ['terms', 'ข้อความยินยอม', 1]];
 let roomDraft = null;
 // ---------- v8 live camera: room cameras, privacy pause, private viewing links (all access rules live in Code.gs + gateway)
 let CAMS = null;
@@ -1516,18 +1516,18 @@ async function camRevokeFor(id){
 async function camCopyFor(id){
   const r = await api({action:'camLink', booking_id:id}, true);
   if(!r.ok){ if(r.error === 'no_link') return camInviteFor(id, false); toast(ERR[r.error] || 'คัดลอกลิงก์ไม่สำเร็จ', true); return; }
-  camShowLink(id, r, 'ลิงก์เดิม (ลูกค้าที่ดูอยู่ไม่หลุด) · เปิดแล้ว ' + r.used + '/' + r.max_devices + ' เครื่อง');
+  camShowLink(id, r, 'ลิงก์เดิม (ลูกค้าที่ดูอยู่ไม่หลุด) · เปิดแล้ว ' + r.used + (r.max_devices ? '/' + r.max_devices : '') + ' เครื่อง');
 }
 // fresh=false: reuse the current link when there is one (booking screen); fresh=true: replace it (cuts current viewers)
 async function camInviteFor(id, fresh){
   if(!fresh){
     const cur = await api({action:'camLink', booking_id:id}, true);
-    if(cur.ok) return camShowLink(id, cur, 'ลิงก์เดิม (ลูกค้าที่ดูอยู่ไม่หลุด) · เปิดแล้ว ' + cur.used + '/' + cur.max_devices + ' เครื่อง');
+    if(cur.ok) return camShowLink(id, cur, 'ลิงก์เดิม (ลูกค้าที่ดูอยู่ไม่หลุด) · เปิดแล้ว ' + cur.used + (cur.max_devices ? '/' + cur.max_devices : '') + ' เครื่อง');
   }
   if(!confirm(fresh ? 'สร้างลิงก์ใหม่ให้ ' + id + '?\nลิงก์เดิมจะใช้ไม่ได้ และเครื่องที่กำลังดูอยู่จะหลุดทันที\n(ใช้เมื่อลิงก์หลุดไปถึงคนอื่น หรือลูกค้าใช้ครบจำนวนเครื่องแล้ว)' : 'สร้างลิงก์ดูกล้องสำหรับ ' + id + '?')) return;
   const r = await api({action:'camInvite', booking_id:id});
   if(!r.ok) return;
-  camShowLink(id, r, 'ลิงก์ใหม่ · เปิดได้ ' + r.max_devices + ' เครื่อง');
+  camShowLink(id, r, 'ลิงก์ใหม่ · ' + (r.max_devices ? 'เปิดได้ ' + r.max_devices + ' เครื่อง' : 'เปิดได้ไม่จำกัดเครื่อง'));
   if(CUR === 'cams') renderCams();
 }
 function camShowLink(id, r, note){
@@ -1538,7 +1538,7 @@ function camShowLink(id, r, note){
 
 📹 ${r.link}
 
-รับชมได้ ${r.max_devices} อุปกรณ์ จนถึงวันรับน้องกลับบ้าน เพื่อความเป็นส่วนตัวของเด็ก ๆ กรุณาไม่ส่งต่อลิงก์นะคะ
+รับชมได้${r.max_devices ? ' ' + r.max_devices + ' อุปกรณ์' : 'ทุกอุปกรณ์'} จนถึงวันรับน้องกลับบ้าน เพื่อความเป็นส่วนตัวของเด็ก ๆ กรุณาไม่ส่งต่อลิงก์นะคะ
 
 ด้วยรักจาก Richa Cat Hotel 🐾`;
   openModal('caminvite', () => head('📷 ลิงก์ดูกล้อง', esc(id)) + `<div class="mb">
