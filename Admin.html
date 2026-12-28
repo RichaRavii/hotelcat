@@ -1500,6 +1500,12 @@ async function camFlags(yn){
   const r = await api({action:'saveSettings', settings: yn === 'Y' ? {live_camera_enabled:'Y', live_camera_customer_enabled:'Y'} : {live_camera_customer_enabled:'N'}});
   if(r.ok){ DB.settings = r.settings; toast(yn === 'Y' ? 'เปิดให้ลูกค้าดูกล้องแล้ว' : 'ปิดการดูของลูกค้าทุกห้องแล้ว'); renderCams(); }
 }
+// phone: the system share sheet (pick LINE → the customer's chat); computer: LINE's own share page
+function camShareLine(){
+  const text = $('cam-msg').value;
+  if(navigator.share && /Android|iPhone|iPad/i.test(navigator.userAgent)) navigator.share({text}).catch(() => {});
+  else window.open('https://line.me/R/msg/text/?' + encodeURIComponent(text), '_blank', 'noopener');
+}
 async function camRevokeFor(id){
   if(!confirm('ยกเลิกลิงก์ดูกล้องของ ' + id + '? เครื่องที่กำลังดูอยู่จะถูกตัดทันที')) return;
   const r = await api({action:'camRevoke', booking_id:id});
@@ -1515,7 +1521,8 @@ async function camInviteFor(id){
     ${!(r.flags.enabled && r.flags.customer) ? '<div class="small" style="color:var(--rose);margin-bottom:8px">ตอนนี้ระบบกล้องปิดอยู่ ลูกค้าเปิดลิงก์ได้ แต่จะเห็นข้อความว่ากล้องไม่พร้อม</div>' : ''}
     <label class="l">ข้อความสำหรับส่งทาง LINE</label><textarea id="cam-msg" readonly style="min-height:150px">${esc(msg)}</textarea>
     <div class="small muted" style="margin-top:6px">ลิงก์นี้แสดงครั้งเดียว ระบบไม่เก็บตัวลิงก์ไว้ ถ้าปิดหน้าต่างนี้ไปแล้ว ให้กดสร้างลิงก์ใหม่</div>
-    <div class="row" style="margin-top:12px"><span class="sp"></span><button class="btn" type="button" onclick="navigator.clipboard.writeText($('cam-msg').value).then(()=>toast('คัดลอกแล้ว ไปวางใน LINE ได้เลย'))">คัดลอกข้อความ</button></div></div>`, 'sm');
+    <div class="row" style="margin-top:12px;flex-wrap:wrap;gap:8px"><button class="btn sec" type="button" onclick="navigator.clipboard.writeText($('cam-msg').value).then(()=>toast('คัดลอกแล้ว ไปวางใน LINE ได้เลย'))">คัดลอกข้อความ</button><span class="sp"></span>
+      <button class="btn" type="button" style="background:#06C755;border-color:#06C755" onclick="camShareLine()">ส่งทาง LINE</button></div></div>`, 'sm');
   if(CUR === 'cams') renderCams();
 }
 function camEdit(room){
