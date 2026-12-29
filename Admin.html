@@ -654,9 +654,10 @@ function renderAll(){
 // ---------- v6 navigation (sidebar on computers, bottom bar on phones)
 const APP_VERSION = 7;
 // ---------- version + what's new (newest first). Bump ADMIN_BUILD here AND in Code.gs on every back-office release.
-const ADMIN_BUILD = 86;
+const ADMIN_BUILD = 87;
 const VER_LABEL = b => (b / 10).toFixed(1);
 const CHANGELOG = [
+  {v:87, d:'29 ธ.ค. 69', items:['ห้องเดียวใส่น้องบ้านเดียวกันกี่ตัวก็ได้ (หลังบ้านเตือนแต่ไม่บล็อก) · คิดน้องเพิ่มตัวละตามราคาห้อง', 'ช่อง "จองเว็บได้ (ตัว/ห้อง)" ในตั้งค่าห้อง = จำนวนที่ลูกค้าจองผ่านเว็บได้']},
   {v:86, d:'29 ธ.ค. 69', items:['แจ้งเตือน LINE ทันทีเมื่อมีคำขอจองใหม่จากเว็บ (ชื่อ เบอร์ น้อง วันที่ ห้อง ยอด)', 'ปุ่มส่งข้อความทดสอบ LINE ในหน้าตั้งค่า']},
   {v:85, d:'29 ธ.ค. 69', items:['หน้าใหม่ "สรุปยอด": รายได้ การจอง น้องแมว อัตราเข้าพัก ลูกค้าใหม่/เก่า ของแต่ละเดือน', 'แต่ละห้องได้เท่าไหร่ พักกี่วัน กดดูประวัติการจองของห้องนั้นได้', 'รายการจองทั้งเดือน: ใคร ห้องไหน กี่วัน ยอดเท่าไหร่ จ่ายแล้วหรือยัง', 'กราฟ 12 เดือน, วันที่น้องพักเยอะสุด, วันในสัปดาห์ที่มาฝากเยอะสุด', 'เว็บจองและหน้าแรกโหลดเร็วขึ้น']},
   {v:84, d:'28 ธ.ค. 69', items:['บันทึกการดูกล้อง: ลูกค้าดูกี่ครั้ง วันไหน กี่นาที (ปุ่ม "ประวัติการดู" ในการ์ดห้อง)', 'มอนิเตอร์ทุกห้องบนมือถือ (ปุ่ม 📺 ดูทุกกล้อง) พร้อมปุ่มพักภาพ/เปิดภาพ', 'คัดลอกลิงก์เดิมได้ทุกเมื่อ ลูกค้าที่ดูอยู่ไม่หลุด', 'ลิงก์เดียวดูได้ไม่จำกัดเครื่อง', 'ข้อความส่งลิงก์แบบใหม่ + ปุ่มส่งทาง LINE บนมือถือ', 'บอกเวอร์ชันและแจ้งเตือนเมื่อ Apps Script ยังไม่ได้อัปเดต']},
@@ -1275,9 +1276,9 @@ function openBooking(id, preset){
       <label class="l">ห้องพัก ${f.room_type ? `<span style="font-weight:400">· ลูกค้าเลือก ${esc(f.room_type)}</span>` : ''} — คิด ${n} วัน (24 ชม. จากเวลามาฝาก)</label>
       <div class="small muted" style="margin:-2px 0 6px">แตะเลือกได้หลายห้อง (บ้านเดียวกันหลายห้อง) · แตะซ้ำเพื่อเอาออก</div>
       <div class="roomsel">${rooms.map(r => { const fr = roomFree(r.room, f.checkin_date, f.checkout_date, f.booking_id); const on = roomsOf(f.room).includes(String(r.room));
-        return `<button type="button" data-room="${esc(r.room)}" class="${on ? 'on' : ''}${fr.free <= 0 && !on ? ' full' : ''}">${on ? '✓ ' : ''}${esc(r.room)} <small>${esc(r.type)} · ${baht(r.price)}฿ · ${fr.free <= 0 ? 'ไม่ว่าง' : 'อยู่ได้ ' + fr.cap + ' ตัว'}</small></button>`; }).join('')}
+        return `<button type="button" data-room="${esc(r.room)}" class="${on ? 'on' : ''}${fr.free <= 0 && !on ? ' full' : ''}">${on ? '✓ ' : ''}${esc(r.room)} <small>${esc(r.type)} · ${baht(r.price)}฿ · ${fr.free <= 0 ? 'ไม่ว่าง' : 'ปกติ ' + fr.cap + ' ตัว'}</small></button>`; }).join('')}
         <button type="button" data-room="" class="${f.room ? '' : 'on'}">ยังไม่จัด<small>เลือกทีหลัง</small></button></div>
-      ${picked.length ? `<div class="small" style="margin-top:6px;color:${ncats(f) > capAll ? 'var(--rose)' : 'var(--sage)'}">เลือก ${picked.length} ห้อง (${esc(picked.map(r => r.room).join(' + '))}) · อยู่ได้รวม ${capAll} ตัว · น้องมา ${ncats(f)} ตัว${ncats(f) > capAll ? ' — เลือกเพิ่มอีกห้อง' : ' ✓'}</div>` : ''}
+      ${picked.length ? `<div class="small" style="margin-top:6px;color:${ncats(f) > capAll ? 'var(--amber)' : 'var(--sage)'}">เลือก ${picked.length} ห้อง (${esc(picked.map(r => r.room).join(' + '))}) · น้องมา ${ncats(f)} ตัว${ncats(f) > capAll ? ` — มากกว่าปกติ (${capAll} ตัว) บ้านเดียวกันนอนห้องเดียวกันได้ · คิดน้องเพิ่มตามราคาห้อง` : ' ✓'}</div>` : ''}
       <div class="form">
         <div><label class="l">ราคาห้อง/วัน ${picked.length > 1 ? '(รวม ' + picked.length + ' ห้อง)' : ''} (฿)</label><input type="number" min="0" data-f="price_per_night" value="${esc(f.price_per_night)}"></div>
         <div><label class="l">น้องเพิ่ม (เกิน 1 ตัว/ห้อง) ฿/ตัว/วัน</label><input type="number" min="0" data-f="extra_cat_price" value="${esc(f.extra_cat_price)}"></div>
@@ -1784,7 +1785,7 @@ function renderSettings(){
         <span class="small muted" style="flex:1;min-width:200px">${DB.line_ready ? (String(DB.settings.line_notify || 'Y').toUpperCase() === 'N' ? 'ปิดการแจ้งเตือนอยู่ (ตั้งค่า "แจ้งเตือน LINE" ด้านล่างเป็น Y เพื่อเปิด)' : 'มีคำขอจองใหม่จากเว็บ ระบบส่ง LINE ให้ทันที') : 'ใส่ LINE_TOKEN และ LINE_TO ใน Apps Script > Project Settings > Script Properties แล้วรัน testLine หนึ่งครั้ง'}</span>
         <button class="btn sec sm" type="button" id="line-test">ส่งข้อความทดสอบ</button></div></div>
     <div class="card"><h3>🚪 ห้องพัก</h3>
-      <div class="tbl-wrap"><table class="t" id="rooms-t"><thead><tr><th>ห้อง</th><th>ประเภท</th><th class="num">อยู่ได้ (ตัว)</th><th class="num">ราคา/วัน</th><th class="num">+ตัวละ</th><th>ขนาด (ซม.)</th><th>เปิดใช้</th><th>หมายเหตุ</th><th></th></tr></thead><tbody></tbody></table></div>
+      <div class="tbl-wrap"><table class="t" id="rooms-t"><thead><tr><th>ห้อง</th><th>ประเภท</th><th class="num" title="จำนวนที่ลูกค้าจองผ่านเว็บได้ต่อห้อง · หลังบ้านใส่เกินได้">จองเว็บได้ (ตัว/ห้อง)</th><th class="num">ราคา/วัน</th><th class="num">+ตัวละ</th><th>ขนาด (ซม.)</th><th>เปิดใช้</th><th>หมายเหตุ</th><th></th></tr></thead><tbody></tbody></table></div>
       <div class="row" style="margin-top:10px"><button class="btn sec sm" onclick="roomDraft.push({room:'',type:'',capacity:2,price:0,extra_cat:50,size:'',active:'Y',note:''});drawRooms()">＋ เพิ่มห้อง</button><span class="sp"></span><button class="btn" onclick="saveRooms()">บันทึกห้องพัก</button></div>
     </div>
     <div class="card"><h3>⚙️ ข้อมูลโรงแรม &amp; หน้าลงทะเบียน</h3><div class="form">
