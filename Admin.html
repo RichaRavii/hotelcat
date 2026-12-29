@@ -654,9 +654,10 @@ function renderAll(){
 // ---------- v6 navigation (sidebar on computers, bottom bar on phones)
 const APP_VERSION = 7;
 // ---------- version + what's new (newest first). Bump ADMIN_BUILD here AND in Code.gs on every back-office release.
-const ADMIN_BUILD = 85;
+const ADMIN_BUILD = 86;
 const VER_LABEL = b => (b / 10).toFixed(1);
 const CHANGELOG = [
+  {v:86, d:'29 ธ.ค. 69', items:['แจ้งเตือน LINE ทันทีเมื่อมีคำขอจองใหม่จากเว็บ (ชื่อ เบอร์ น้อง วันที่ ห้อง ยอด)', 'ปุ่มส่งข้อความทดสอบ LINE ในหน้าตั้งค่า']},
   {v:85, d:'29 ธ.ค. 69', items:['หน้าใหม่ "สรุปยอด": รายได้ การจอง น้องแมว อัตราเข้าพัก ลูกค้าใหม่/เก่า ของแต่ละเดือน', 'แต่ละห้องได้เท่าไหร่ พักกี่วัน กดดูประวัติการจองของห้องนั้นได้', 'รายการจองทั้งเดือน: ใคร ห้องไหน กี่วัน ยอดเท่าไหร่ จ่ายแล้วหรือยัง', 'กราฟ 12 เดือน, วันที่น้องพักเยอะสุด, วันในสัปดาห์ที่มาฝากเยอะสุด', 'เว็บจองและหน้าแรกโหลดเร็วขึ้น']},
   {v:84, d:'28 ธ.ค. 69', items:['บันทึกการดูกล้อง: ลูกค้าดูกี่ครั้ง วันไหน กี่นาที (ปุ่ม "ประวัติการดู" ในการ์ดห้อง)', 'มอนิเตอร์ทุกห้องบนมือถือ (ปุ่ม 📺 ดูทุกกล้อง) พร้อมปุ่มพักภาพ/เปิดภาพ', 'คัดลอกลิงก์เดิมได้ทุกเมื่อ ลูกค้าที่ดูอยู่ไม่หลุด', 'ลิงก์เดียวดูได้ไม่จำกัดเครื่อง', 'ข้อความส่งลิงก์แบบใหม่ + ปุ่มส่งทาง LINE บนมือถือ', 'บอกเวอร์ชันและแจ้งเตือนเมื่อ Apps Script ยังไม่ได้อัปเดต']},
   {v:83, d:'28 ธ.ค. 69', items:['ลิงก์ดูกล้องสั้นลง (camera.richacat.com)', 'แก้ลิงก์เปิดไม่ได้เมื่อชื่อน้องเป็นภาษาไทย']},
@@ -1625,7 +1626,7 @@ function renderReport(){
 
 // ---------- SETTINGS (admin)
 const SETTING_LABELS = [['hotel_name', 'ชื่อโรงแรม'], ['tagline', 'ข้อความใต้ชื่อ'], ['phone', 'เบอร์โทรโรงแรม'], ['line_oa', 'LINE โรงแรม'], ['checkin_time', 'เวลาเช็คอินปกติ'], ['checkout_time', 'เวลาเช็คเอาท์ปกติ'],
-  ['points_per', 'ใช้จ่ายกี่บาท = 1 แต้ม'], ['grace_hours', 'รับกลับช้าได้กี่ ชม. ไม่คิดเพิ่ม (1 วัน = 24 ชม.)'], ['analytics_keep_days', 'เก็บข้อมูลเข้าชมเว็บแบบละเอียด (วัน, อย่างน้อย 31)'], ['camera_link_base', 'ที่อยู่เว็บดูกล้อง (https://...)'], ['camera_max_devices', 'ลิงก์ดูกล้อง 1 ลิงก์ เปิดได้กี่เครื่อง (0 = ไม่จำกัด)'], ['amenities', 'สิ่งที่รวมในราคา (คั่นด้วย ,)', 1], ['traits', 'ตัวเลือกนิสัย (คั่นด้วย ,)', 1], ['breeds', 'สายพันธุ์ (คั่นด้วย ,)', 1], ['register_note', 'ข้อความบนหน้าลงทะเบียน', 1], ['terms', 'ข้อความยินยอม', 1]];
+  ['points_per', 'ใช้จ่ายกี่บาท = 1 แต้ม'], ['grace_hours', 'รับกลับช้าได้กี่ ชม. ไม่คิดเพิ่ม (1 วัน = 24 ชม.)'], ['analytics_keep_days', 'เก็บข้อมูลเข้าชมเว็บแบบละเอียด (วัน, อย่างน้อย 31)'], ['camera_link_base', 'ที่อยู่เว็บดูกล้อง (https://...)'], ['camera_max_devices', 'ลิงก์ดูกล้อง 1 ลิงก์ เปิดได้กี่เครื่อง (0 = ไม่จำกัด)'], ['line_notify', 'แจ้งเตือน LINE เมื่อมีคำขอจองจากเว็บ (Y = เปิด, N = ปิด)'], ['amenities', 'สิ่งที่รวมในราคา (คั่นด้วย ,)', 1], ['traits', 'ตัวเลือกนิสัย (คั่นด้วย ,)', 1], ['breeds', 'สายพันธุ์ (คั่นด้วย ,)', 1], ['register_note', 'ข้อความบนหน้าลงทะเบียน', 1], ['terms', 'ข้อความยินยอม', 1]];
 let roomDraft = null;
 // ---------- v8 live camera: room cameras, privacy pause, private viewing links (all access rules live in Code.gs + gateway)
 let CAMS = null;
@@ -1778,6 +1779,10 @@ function renderSettings(){
       <div class="card"><h3>👥 พนักงาน</h3><div class="small">เพิ่ม / ลบ / เปลี่ยน PIN ได้ในชีท <b>"พนักงาน"</b> ของ Google Sheet<br>คอลัมน์: name · pin · role (<b>admin</b> หรือ <b>staff</b>) · active (N = ปิดใช้งาน)<br><br>
         <b>admin</b> ทำได้ทุกอย่าง รวมถึงตั้งค่า ห้องพัก ลบรายการเงิน/การจอง<br><b>staff</b> รับจอง เช็คอิน/เอาท์ เติมเงิน อัปโหลดรูป</div></div>
     </div>
+    <div class="card"><h3>🔔 แจ้งเตือน LINE</h3>
+      <div class="row" style="flex-wrap:wrap;gap:10px;align-items:center"><span class="chip" style="background:${DB.line_ready ? 'var(--sage-soft)' : 'var(--grey-soft)'};color:${DB.line_ready ? 'var(--sage)' : 'var(--muted)'};border-radius:999px;padding:3px 12px;font-weight:600">${DB.line_ready ? 'เชื่อมต่อแล้ว' : 'ยังไม่ได้ตั้งค่า'}</span>
+        <span class="small muted" style="flex:1;min-width:200px">${DB.line_ready ? (String(DB.settings.line_notify || 'Y').toUpperCase() === 'N' ? 'ปิดการแจ้งเตือนอยู่ (ตั้งค่า "แจ้งเตือน LINE" ด้านล่างเป็น Y เพื่อเปิด)' : 'มีคำขอจองใหม่จากเว็บ ระบบส่ง LINE ให้ทันที') : 'ใส่ LINE_TOKEN และ LINE_TO ใน Apps Script > Project Settings > Script Properties แล้วรัน testLine หนึ่งครั้ง'}</span>
+        <button class="btn sec sm" type="button" id="line-test">ส่งข้อความทดสอบ</button></div></div>
     <div class="card"><h3>🚪 ห้องพัก</h3>
       <div class="tbl-wrap"><table class="t" id="rooms-t"><thead><tr><th>ห้อง</th><th>ประเภท</th><th class="num">อยู่ได้ (ตัว)</th><th class="num">ราคา/วัน</th><th class="num">+ตัวละ</th><th>ขนาด (ซม.)</th><th>เปิดใช้</th><th>หมายเหตุ</th><th></th></tr></thead><tbody></tbody></table></div>
       <div class="row" style="margin-top:10px"><button class="btn sec sm" onclick="roomDraft.push({room:'',type:'',capacity:2,price:0,extra_cat:50,size:'',active:'Y',note:''});drawRooms()">＋ เพิ่มห้อง</button><span class="sp"></span><button class="btn" onclick="saveRooms()">บันทึกห้องพัก</button></div>
@@ -1787,6 +1792,15 @@ function renderSettings(){
     </div><div class="row" style="margin-top:12px"><span class="sp"></span><button class="btn" onclick="saveSettings()">บันทึกการตั้งค่า</button></div></div>`;
   drawRooms();
   if(regUrl && window.QRCode){ try{ new QRCode($('qr'), {text: regUrl, width: 150, height: 150}); }catch(e){} }
+  $('line-test').onclick = async () => {
+    const b = $('line-test'); b.disabled = true; b.textContent = 'กำลังส่ง…';
+    const r = await api({action:'lineTest'}, true);
+    b.disabled = false; b.textContent = 'ส่งข้อความทดสอบ';
+    const why = {line_not_set:'ยังไม่ได้ใส่ LINE_TOKEN / LINE_TO ใน Script Properties', line_401:'Channel access token ไม่ถูกต้อง (ออกใหม่แล้วใส่ LINE_TOKEN อีกครั้ง)',
+      line_400:'User ID ไม่ถูก หรือยังไม่ได้เพิ่ม LINE ของโรงแรมเป็นเพื่อน', line_403:'บัญชีนี้ยังส่งข้อความไม่ได้ (เปิด Messaging API ใน LINE OA ก่อน)', line_429:'ส่งครบโควตาข้อความของเดือนนี้แล้ว',
+      line_not_authorized:'ยังไม่ได้อนุญาต: เปิด Apps Script > เลือกฟังก์ชัน testLine > Run แล้วกดอนุญาต', line_network:'ติดต่อ LINE ไม่ได้ ลองใหม่อีกครั้ง'};
+    toast(r.ok ? 'ส่งแล้ว ✅ เช็กใน LINE ได้เลย' : (why[r.error] || 'ส่งไม่สำเร็จ (' + (r.error || 'ไม่ทราบสาเหตุ') + ')'), !r.ok);
+  };
 }
 function drawRooms(){
   const tb = document.querySelector('#rooms-t tbody'); if(!tb) return;
