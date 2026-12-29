@@ -360,6 +360,22 @@
   .hb i{display:block;height:10px;border-radius:0 4px 4px 0;background:var(--ginger);min-width:2px}
   .hb span:last-child{text-align:right;font-variant-numeric:tabular-nums}
   .funnel{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
+  .vbars{display:flex;align-items:flex-end;gap:3px;height:170px;padding-top:20px;border-bottom:1px solid #CFC5C0}
+  .vbars>div{flex:1;min-width:0;height:100%;display:flex;flex-direction:column;justify-content:flex-end;align-items:center;position:relative}
+  .vbars i{display:block;width:100%;max-width:38px;border-radius:4px 4px 0 0;background:#DDBFC3;min-height:1px}
+  .vbars>div.peak i{background:var(--ginger)}.vbars>div.dim i{background:#EFE9E4;outline:1px dashed #D8CEC6}
+  .rhead{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin-top:10px}.rhead div{background:var(--soft);border-radius:10px;padding:10px 12px;font-size:14px}.rhead b{display:block;font-family:'Mitr',sans-serif;font-size:20px;font-weight:500}
+  @media(max-width:700px){.rhead{grid-template-columns:1fr}}
+  .rroom.zero .nm,.rroom.zero .amt{color:var(--muted)}
+  .vbars>div b{position:absolute;font:600 11px 'Noto Sans Thai',sans-serif;color:var(--ink);white-space:nowrap}
+  .vlab{display:flex;gap:3px;font-size:11px;color:var(--muted);margin-top:4px}.vlab span{flex:1;min-width:0;text-align:center;overflow:hidden}
+  .rroom{display:grid;grid-template-columns:64px 1fr auto;gap:10px;align-items:center;padding:10px 4px;border-bottom:1px dashed var(--line);cursor:pointer;border-radius:8px}
+  .rroom:hover,.rroom[aria-expanded="true"]{background:var(--cream,#FBF6F1)}
+  .rroom .nm{font-family:'Mitr',sans-serif;font-size:18px}
+  .rroom .meter{height:8px;background:#EEE9E5;border-radius:4px;overflow:hidden;margin-top:4px}.rroom .meter i{display:block;height:100%;background:var(--ginger)}
+  .rroom .amt{text-align:right;font-family:'Mitr',sans-serif;font-size:18px}.rroom .amt small{display:block;font:12px 'Noto Sans Thai',sans-serif;color:var(--muted)}
+  .rhist{padding:4px 0 12px 8px}
+  .paid-y{color:var(--sage);font-weight:600}.paid-n{color:var(--rose);font-weight:600}
   .funnel div{background:var(--soft);border-radius:12px;padding:10px 12px}
   .funnel b{display:block;font-family:'Mitr',sans-serif;font-size:22px}
   .funnel small{color:var(--muted);font-size:12.5px}
@@ -457,6 +473,7 @@
     <div id="ow-list"></div>
   </section>
       <section class="view" id="v-money"></section>
+    <section class="view" id="v-report"></section>
     <section class="view" id="v-rules"></section>
     <section class="view" id="v-stats"></section>
     <section class="view" id="v-cams"></section>
@@ -632,14 +649,15 @@ async function reload(){
 let LAST_LOAD = null;
 function renderAll(){
   updateBadges();
-  ({today:renderToday, map:renderMap, bookings:renderBookings, board:renderBoard, owners:renderOwners, money:renderMoney, settings:renderSettings, rules:renderRules, stats:renderStats, cams:renderCams})[CUR]();
+  ({today:renderToday, map:renderMap, bookings:renderBookings, board:renderBoard, owners:renderOwners, money:renderMoney, settings:renderSettings, rules:renderRules, stats:renderStats, cams:renderCams, report:renderReport})[CUR]();
 }
 // ---------- v6 navigation (sidebar on computers, bottom bar on phones)
 const APP_VERSION = 7;
 // ---------- version + what's new (newest first). Bump ADMIN_BUILD here AND in Code.gs on every back-office release.
-const ADMIN_BUILD = 84;
+const ADMIN_BUILD = 85;
 const VER_LABEL = b => (b / 10).toFixed(1);
 const CHANGELOG = [
+  {v:85, d:'29 ธ.ค. 69', items:['หน้าใหม่ "สรุปยอด": รายได้ การจอง น้องแมว อัตราเข้าพัก ลูกค้าใหม่/เก่า ของแต่ละเดือน', 'แต่ละห้องได้เท่าไหร่ พักกี่วัน กดดูประวัติการจองของห้องนั้นได้', 'รายการจองทั้งเดือน: ใคร ห้องไหน กี่วัน ยอดเท่าไหร่ จ่ายแล้วหรือยัง', 'กราฟ 12 เดือน, วันที่น้องพักเยอะสุด, วันในสัปดาห์ที่มาฝากเยอะสุด', 'เว็บจองและหน้าแรกโหลดเร็วขึ้น']},
   {v:84, d:'28 ธ.ค. 69', items:['บันทึกการดูกล้อง: ลูกค้าดูกี่ครั้ง วันไหน กี่นาที (ปุ่ม "ประวัติการดู" ในการ์ดห้อง)', 'มอนิเตอร์ทุกห้องบนมือถือ (ปุ่ม 📺 ดูทุกกล้อง) พร้อมปุ่มพักภาพ/เปิดภาพ', 'คัดลอกลิงก์เดิมได้ทุกเมื่อ ลูกค้าที่ดูอยู่ไม่หลุด', 'ลิงก์เดียวดูได้ไม่จำกัดเครื่อง', 'ข้อความส่งลิงก์แบบใหม่ + ปุ่มส่งทาง LINE บนมือถือ', 'บอกเวอร์ชันและแจ้งเตือนเมื่อ Apps Script ยังไม่ได้อัปเดต']},
   {v:83, d:'28 ธ.ค. 69', items:['ลิงก์ดูกล้องสั้นลง (camera.richacat.com)', 'แก้ลิงก์เปิดไม่ได้เมื่อชื่อน้องเป็นภาษาไทย']},
   {v:82, d:'28 ธ.ค. 69', items:['เพิ่ม / แก้ไข / ลบ กล้อง และรุ่นกล้อง', 'ปิดภาพอัตโนมัติเมื่อห้องเดียวกันมีสถานะเข้าพัก 2 บ้าน']},
@@ -662,6 +680,7 @@ const ICONS = {
   rules:'<rect x="2" y="7" width="20" height="10" rx="5"/><circle cx="16" cy="12" r="3"/>',
   money:'<rect x="2.5" y="6" width="19" height="12" rx="2"/><circle cx="12" cy="12" r="2.8"/><path d="M6 9.5v5M18 9.5v5"/>',
   stats:'<path d="M3 3v18h18"/><path d="m7 15 4-4 3 3 5-6"/>',
+  report:'<path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/>',
   cams:'<rect x="2.5" y="6.5" width="14" height="11" rx="2"/><path d="m16.5 10.5 5-3v9l-5-3"/>',
   settings:'<circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M4.2 4.2l2.1 2.1M17.7 17.7l2.1 2.1M2 12h3M19 12h3M4.2 19.8l2.1-2.1M17.7 6.3l2.1-2.1"/>',
   logout:'<path d="M15 4h3a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-3M10 17l5-5-5-5M15 12H3"/>',
@@ -671,7 +690,7 @@ const icon = (k, cls) => `<svg class="${cls || 'ic'}" viewBox="0 0 24 24" aria-h
 const VIEWS = [
   {v:'today', t:'วันนี้', g:'hotel'}, {v:'bookings', t:'การจอง', g:'hotel'}, {v:'map', t:'แผนผังโรงแรม', g:'hotel'}, {v:'board', t:'ผังวันพัก', g:'hotel'},
   {v:'owners', t:'ลูกค้าและน้องแมว', g:'hotel'}, {v:'cams', t:'กล้องห้องพัก', g:'hotel'},
-  {v:'rules', t:'เปิด/ปิดรับจอง', g:'admin', admin:true}, {v:'money', t:'การเงิน', g:'admin'}, {v:'stats', t:'สถิติเข้าชมเว็บ', g:'admin', admin:true}, {v:'settings', t:'ตั้งค่า', g:'admin', admin:true}
+  {v:'report', t:'สรุปยอด', g:'admin', admin:true}, {v:'rules', t:'เปิด/ปิดรับจอง', g:'admin', admin:true}, {v:'money', t:'การเงิน', g:'admin'}, {v:'stats', t:'สถิติเข้าชมเว็บ', g:'admin', admin:true}, {v:'settings', t:'ตั้งค่า', g:'admin', admin:true}
 ];
 const BOTTOM = [['today', 'วันนี้'], ['bookings', 'การจอง'], ['map', 'ห้องพัก'], ['owners', 'ลูกค้า']];
 let CUR = 'today';
@@ -1470,6 +1489,138 @@ function renderMoney(){
     </div>
     <div class="card"><h3>📒 รายการกระเป๋าเงิน <span class="count">${tx.length}</span></h3>${txTable(tx.slice().reverse(), true)}</div>`;
   $('mm').addEventListener('change', e => { moneyMonth = e.target.value; renderMoney(); });
+}
+
+// ---------- REPORT (admin): monthly business summary, all computed from DB (no extra server call)
+let repMonth = null, repMetric = 'revenue', repOpen = null;
+const REP_METRICS = [['revenue', 'รายได้ (เช็คเอาท์แล้ว)', '฿'], ['bookings', 'จำนวนการจอง (ตามวันเข้า)', ''], ['catdays', 'น้องแมว × วัน', ''], ['occ', 'อัตราเข้าพัก', '%']];
+const monthEndOfM = m => { const [y, mo] = m.split('-').map(Number); return new Date(Date.UTC(y, mo, 0)).toISOString().slice(0, 10); };
+// a stay occupies [checkin, checkout); a same-day stay occupies its one day (same rule as Code.gs)
+const stayEnd = b => b.checkout_date > b.checkin_date ? b.checkout_date : addDays(b.checkin_date, 1);
+const liveBookings = () => DB.bookings.filter(b => b.status !== 'ยกเลิก' && b.checkin_date && b.checkout_date);
+// days of a stay that fall inside [from, to]
+const daysIn = (b, from, to) => { const s = b.checkin_date > from ? b.checkin_date : from, e = stayEnd(b) <= addDays(to, 1) ? stayEnd(b) : addDays(to, 1); return Math.max(0, nights(s, e)); };
+const paidTxt = b => b.paid === 'Y' ? '<span class="paid-y">จ่ายแล้ว</span>' : b.paid === 'มัดจำ' ? '<span class="paid-n">มัดจำแล้ว</span>' : ['เข้าพัก', 'เช็คเอาท์แล้ว'].includes(b.status) ? '<span class="paid-n">ยังไม่จ่าย</span>' : '<span class="muted">–</span>';
+function monthStats(m){
+  const from = m + '-01', to = monthEndOfM(m), days = nights(from, to) + 1;
+  const live = liveBookings();
+  const out = DB.bookings.filter(b => b.status === 'เช็คเอาท์แล้ว' && (b.checkout_date || '').slice(0, 7) === m);
+  const started = live.filter(b => b.checkin_date.slice(0, 7) === m);
+  const nRooms = Math.max(1, DB.rooms.filter(r => r.active !== 'N').length);
+  const perDay = []; let catdays = 0, roomdays = 0;
+  for(let d = from; d <= to; d = addDays(d, 1)){
+    const here = live.filter(b => b.checkin_date <= d && d < stayEnd(b));
+    const rooms = here.reduce((s, b) => s + Math.max(1, roomsOf(b.room).length), 0), cats = here.reduce((s, b) => s + ncats(b), 0);
+    perDay.push({d, cats});
+    catdays += cats; roomdays += Math.min(rooms, nRooms);
+  }
+  const firstStay = {};
+  live.slice().sort((a, b) => a.checkin_date.localeCompare(b.checkin_date)).forEach(b => { if(!(b.member_id in firstStay)) firstStay[b.member_id] = b.checkin_date; });
+  const owners = Array.from(new Set(started.map(b => b.member_id)));
+  const fresh = owners.filter(id => (firstStay[id] || '').slice(0, 7) === m).length;
+  const revenue = out.reduce((s, b) => s + (Number(b.total) || 0), 0);
+  return {
+    m, from, to, days, revenue, outCount: out.length, out,
+    booked: started.reduce((s, b) => s + (Number(b.total) || 0), 0), bookings: started.length, started,
+    cancelled: DB.bookings.filter(b => b.status === 'ยกเลิก' && (b.checkin_date || '').slice(0, 7) === m).length,
+    web: started.filter(b => /^web/.test(b.web_source || '')).length,
+    catdays, occ: Math.round(roomdays / (nRooms * days) * 100), perDay, owners: owners.length, fresh, back: owners.length - fresh,
+    avgStay: started.length ? Math.round(started.reduce((s, b) => s + units(b), 0) / started.length * 10) / 10 : 0,
+    avgBill: out.length ? Math.round(revenue / out.length) : 0
+  };
+}
+// per room for one month: revenue of stays checked out this month (a multi-room booking is split evenly), nights used, occupancy
+function roomStats(S){
+  const live = liveBookings();
+  return DB.rooms.filter(r => r.active !== 'N').map(r => {
+    const name = String(r.room), mine = b => roomsOf(b.room).includes(name);
+    const out = S.out.filter(mine), stays = live.filter(b => mine(b) && daysIn(b, S.from, S.to) > 0);
+    const used = stays.reduce((s, b) => s + daysIn(b, S.from, S.to), 0);
+    return {room: name, type: r.type, revenue: Math.round(out.reduce((s, b) => s + (Number(b.total) || 0) / Math.max(1, roomsOf(b.room).length), 0)),
+      outs: out.length, stays: stays.length, used: Math.min(used, S.days), occ: Math.round(Math.min(used, S.days) / S.days * 100)};
+  });
+}
+function vbars(list, fmt, opts){
+  opts = opts || {}; const mx = Math.max(1, ...list.map(x => x.v)), showVal = list.length <= 14;
+  return `<div class="vbars" role="img" aria-label="${esc(opts.label || '')}">${list.map(x => `<div class="${x.cls || ''}" title="${esc(x.t + ': ' + fmt(x.v))}"><i style="height:${x.v / mx * 100}%"></i>${showVal && x.v ? `<b style="bottom:calc(${x.v / mx * 100}% + 2px)">${esc(fmt(x.v))}</b>` : ''}</div>`).join('')}</div>
+    <div class="vlab">${list.map((x, i) => `<span>${opts.every && i % opts.every ? '' : esc(x.l)}</span>`).join('')}</div>`;
+}
+// booking history table (desktop) + simple rows (phone); click opens the booking
+function histTable(list, showRoom){
+  if(!list.length) return '<div class="empty">ไม่มีรายการ</div>';
+  const rows = list.map(b => { const cs = bkCats(b).map(c => c.name).join(', ') || '–'; return {b, cs, o: owner(b.member_id).name}; });
+  return `<div class="tbl-wrap trows"><table class="t"><thead><tr><th>เข้า → ออก</th><th>ลูกค้า / น้องแมว</th>${showRoom ? '<th>ห้อง</th>' : ''}<th class="num">วัน</th><th class="num">ยอด (฿)</th><th>สถานะ</th><th>ชำระ</th></tr></thead><tbody>
+    ${rows.map(x => `<tr class="clk" tabindex="0" onclick="openBooking('${esc(x.b.booking_id)}')" onkeydown="if(event.key==='Enter')this.click()"><td>${esc(dShort(x.b.checkin_date))} → ${esc(dShort(x.b.checkout_date))}</td><td>${esc(x.o)}<div class="muted small">${esc(x.cs)}</div></td>${showRoom ? `<td>${esc(roomsOf(x.b.room).join(' + ') || '–')}</td>` : ''}<td class="num">${units(x.b)}</td><td class="num">${baht(x.b.total)}</td><td>${esc(x.b.status)}</td><td>${paidTxt(x.b)}</td></tr>`).join('')}
+  </tbody></table></div>
+  <div class="mrows">${rows.map(x => bookingRow(x.b, `<div class="s">${units(x.b)} วัน · ยอด ${baht(x.b.total)} ฿ · ${paidTxt(x.b)}</div>`)).join('')}</div>`;
+}
+function renderReport(){
+  if(ME.role !== 'admin'){ $('v-report').innerHTML = '<div class="card empty">เฉพาะแอดมิน</div>'; return; }
+  const cur = DB.today.slice(0, 7);
+  if(!repMonth) repMonth = cur;
+  const firstM = DB.bookings.map(b => (b.checkin_date || '').slice(0, 7)).filter(Boolean).sort()[0] || cur;
+  const months = []; for(let m = cur; m >= firstM && months.length < 36; m = prevMonth(m)) months.push(m);
+  if(months.indexOf(repMonth) < 0) months.push(repMonth);
+  const S = monthStats(repMonth), P = monthStats(prevMonth(repMonth));
+  const vs = (a, b, unit) => { if(!b) return '<span>เดือนก่อน 0</span>'; const p = Math.round((a - b) / b * 100); return `<b class="${p > 0 ? 'up' : p < 0 ? 'down' : ''}">${p > 0 ? '+' : ''}${p}%</b> จากเดือนก่อน (${baht(b)}${unit || ''})`; };
+  const last12 = []; for(let m = repMonth, i = 0; i < 12; i++, m = prevMonth(m)) last12.unshift(m);
+  const trend = last12.map(m => { const x = m === repMonth ? S : monthStats(m); return {t: monthLabel(m), l: monthLabel(m).split(' ')[0], v: x[repMetric], cls: m === repMonth ? 'peak' : ''}; });
+  const met = REP_METRICS.find(x => x[0] === repMetric);
+  const fmtMet = v => met[2] === '%' ? v + '%' : baht(v);
+  const maxCats = Math.max(0, ...S.perDay.map(x => x.cats));
+  const daily = S.perDay.map(x => ({t: dLong(x.d), l: String(Number(x.d.slice(8))), v: x.cats, cls: x.cats && x.cats === maxCats ? 'peak' : x.d > DB.today ? 'dim' : ''}));
+  const top3 = S.perDay.filter(x => x.cats).sort((a, b) => b.cats - a.cats || a.d.localeCompare(b.d)).slice(0, 3);
+  const yearAgo = addDays(DB.today, -365), dow = [0, 0, 0, 0, 0, 0, 0];
+  DB.bookings.filter(b => b.status !== 'ยกเลิก' && b.checkin_date >= yearAgo && b.checkin_date <= DB.today).forEach(b => { dow[new Date(b.checkin_date + 'T00:00:00Z').getUTCDay()]++; });
+  const dmax = Math.max(...dow), dowNames = ['อาทิตย์', 'จันทร์', 'อังคาร', 'พุธ', 'พฤหัสบดี', 'ศุกร์', 'เสาร์'];
+  const dowList = [1, 2, 3, 4, 5, 6, 0].map(i => ({t: dowNames[i], l: TH_DOW[i], v: dow[i], cls: dow[i] && dow[i] === dmax ? 'peak' : ''}));
+  const rooms = roomStats(S), rmax = Math.max(1, ...rooms.map(r => r.revenue));
+  const bestRoom = rooms.slice().sort((a, b) => b.revenue - a.revenue)[0];
+  const monthList = liveBookings().filter(b => daysIn(b, S.from, S.to) > 0).sort((a, b) => a.checkin_date.localeCompare(b.checkin_date));
+  const unpaid = monthList.filter(b => ['เข้าพัก', 'เช็คเอาท์แล้ว'].includes(b.status) && b.paid !== 'Y');
+  const future = repMonth >= cur;
+  $('v-report').innerHTML = `
+    <div class="card"><div class="row" style="align-items:center;flex-wrap:wrap;gap:10px">
+      <h3 style="margin:0;flex:1">สรุปยอดเดือน ${esc(monthLabel(repMonth))}</h3>
+      <label class="sr" for="rp-m">เลือกเดือน</label><select id="rp-m" style="width:auto">${months.map(m => `<option value="${m}"${m === repMonth ? ' selected' : ''}>${esc(monthLabel(m))}</option>`).join('')}</select></div>
+      <div class="rhead">
+        <div>เดือนนี้ได้เงิน<b>${baht(S.revenue)} ฿</b><span class="muted small">${S.outCount} การจองที่เช็คเอาท์แล้ว</span></div>
+        <div>ห้องที่ทำเงินมากสุด<b>${bestRoom && bestRoom.revenue ? esc(bestRoom.room) + ' · ' + baht(bestRoom.revenue) + ' ฿' : '–'}</b><span class="muted small">${bestRoom && bestRoom.revenue ? esc(bestRoom.type) : 'ยังไม่มีการเช็คเอาท์'}</span></div>
+        <div>ยังไม่ได้รับเงิน<b class="${unpaid.length ? 'paid-n' : 'paid-y'}">${unpaid.length ? unpaid.length + ' รายการ · ' + baht(unpaid.reduce((a, b) => a + (Number(b.total) || 0), 0)) + ' ฿' : 'ครบแล้ว'}</b><span class="muted small">ของเดือนนี้ (ดูในรายการด้านล่าง)</span></div>
+      </div>${future ? '<div class="note">เดือนนี้ยังไม่จบ ตัวเลขนับถึงวันนี้ + การจองที่รับไว้แล้ว</div>' : ''}</div>
+    <div class="kpis">
+      <div class="kpi"><div class="k">💰 รายได้ (เช็คเอาท์แล้ว)</div><div class="v">${baht(S.revenue)}</div><div class="d">${S.outCount} การจอง · เฉลี่ย ${baht(S.avgBill)} ฿/การจอง<br>${vs(S.revenue, P.revenue, ' ฿')}</div></div>
+      <div class="kpi"><div class="k">📅 การจอง (เข้าพักเดือนนี้)</div><div class="v">${S.bookings}</div><div class="d">ยอดจอง ${baht(S.booked)} ฿ · จากเว็บ ${S.web} · ยกเลิก ${S.cancelled}<br>${vs(S.bookings, P.bookings)}</div></div>
+      <div class="kpi"><div class="k">🐱 น้องแมว × วัน</div><div class="v">${baht(S.catdays)}</div><div class="d">พักเฉลี่ย ${S.avgStay} วัน/การจอง<br>${vs(S.catdays, P.catdays)}</div></div>
+      <div class="kpi"><div class="k">🏨 อัตราเข้าพัก</div><div class="v">${S.occ}%</div><div class="d">ห้องที่มีน้องพัก ÷ ห้องทั้งหมด × ${S.days} วัน<br>เดือนก่อน ${P.occ}%</div></div>
+    </div>
+    <div class="card"><h3>แต่ละห้องได้เท่าไหร่ · ${esc(monthLabel(repMonth))}</h3><div class="muted small" style="margin-bottom:6px">กดที่ห้องเพื่อดูประวัติการจองของห้องนั้น</div>
+      ${rooms.map(r => `<div class="rroom${r.revenue || r.used ? '' : ' zero'}" role="button" tabindex="0" data-room="${esc(r.room)}" aria-expanded="${repOpen === r.room}">
+        <div class="nm">${esc(r.room)}</div>
+        <div><div class="small">${esc(r.type)} · มีน้องพัก ${r.used} จาก ${S.days} วัน (${r.occ}%) · ${r.stays} การจอง</div><div class="meter"><i style="width:${r.revenue / rmax * 100}%"></i></div></div>
+        <div class="amt">${baht(r.revenue)} ฿<small>เช็คเอาท์ ${r.outs} การจอง</small></div></div>
+        ${repOpen === r.room ? `<div class="rhist">${histTable(liveBookings().filter(b => roomsOf(b.room).includes(r.room)).sort((a, b) => b.checkin_date.localeCompare(a.checkin_date)).slice(0, 30), false)}<div class="muted small">ประวัติล่าสุด 30 รายการของห้อง ${esc(r.room)} (ทุกเดือน)</div></div>` : ''}`).join('')}
+      <div class="note">การจองหลายห้อง (เช่น S1 + S2) แบ่งรายได้เท่า ๆ กันให้แต่ละห้อง</div></div>
+    <div class="card"><h3>รายการจองเดือนนี้ <span class="count">${monthList.length}</span></h3><div class="muted small" style="margin-bottom:6px">ทุกการจองที่มีน้องพักในเดือนนี้ · กดเพื่อเปิดดูรายละเอียด</div>${histTable(monthList, true)}</div>
+    <div class="card"><div class="row" style="margin-bottom:6px;flex-wrap:wrap;gap:8px"><h3 style="margin:0;flex:1">12 เดือนล่าสุด</h3>
+      <label class="sr" for="rp-met">ตัวเลขที่ดู</label><select id="rp-met" style="width:auto">${REP_METRICS.map(x => `<option value="${x[0]}"${x[0] === repMetric ? ' selected' : ''}>${x[1]}</option>`).join('')}</select></div>
+      ${vbars(trend, fmtMet, {label: met[1] + ' 12 เดือน'})}</div>
+    <div class="card"><h3>จำนวนน้องที่พักในแต่ละวัน · ${esc(monthLabel(repMonth))}</h3>
+      ${vbars(daily, v => v + ' ตัว', {label: 'น้องที่พักรายวัน', every: 2})}
+      <div class="note">${top3.length ? 'วันที่น้องพักเยอะสุด: ' + top3.map(x => `<b>${esc(dLong(x.d))}</b> ${x.cats} ตัว`).join(' · ') : 'เดือนนี้ยังไม่มีน้องพัก'} · แท่งสีแดง = วันที่เยอะสุด${future ? ' · แท่งจาง = วันข้างหน้า (การจองที่รับไว้)' : ''}</div></div>
+    <div class="grid2">
+      <div class="card"><h3>วันที่ลูกค้ามาฝากเยอะสุด</h3>${vbars(dowList, v => v + ' ครั้ง', {label: 'จำนวนการเข้าพักตามวันในสัปดาห์'})}
+        <div class="note">นับวันที่มาส่งน้อง ย้อนหลัง 12 เดือน${dmax ? ' · มาเยอะสุดวัน<b>' + dowList.filter(x => x.v === dmax).map(x => x.t).join(', ') + '</b>' : ''}</div></div>
+      <div class="card"><h3>ลูกค้าเดือนนี้</h3>
+        <div class="avail"><div class="row1"><span>ลูกค้าที่มาพัก</span><span class="n">${S.owners}</span><span></span></div><div class="row1"><span>ลูกค้าใหม่ (มาครั้งแรก)</span><span class="n">${S.fresh}</span><span></span></div><div class="row1"><span>ลูกค้าเก่ากลับมา</span><span class="n">${S.back}</span><span></span></div><div class="row1"><span>จองผ่านเว็บ</span><span class="n">${S.web}</span><span></span></div><div class="row1"><span>ยกเลิก</span><span class="n">${S.cancelled}</span><span></span></div></div></div>
+    </div>
+    <div class="note">รายได้ = ยอดของการจองที่เช็คเอาท์แล้วในเดือนนั้น (ตรงกับหน้าการเงิน) · การจอง/ยอดจอง = นับตามวันเข้าพัก ไม่รวมที่ยกเลิก · น้องแมว × วัน และอัตราเข้าพักนับทุกคืนที่น้องอยู่ในโรงแรม</div>`;
+  $('rp-m').onchange = e => { repMonth = e.target.value; repOpen = null; renderReport(); };
+  $('rp-met').onchange = e => { repMetric = e.target.value; renderReport(); };
+  document.querySelectorAll('#v-report .rroom').forEach(el => {
+    const go = () => { repOpen = repOpen === el.dataset.room ? null : el.dataset.room; renderReport(); };
+    el.onclick = go; el.onkeydown = e => { if(e.key === 'Enter' || e.key === ' '){ e.preventDefault(); go(); } };
+  });
 }
 
 // ---------- SETTINGS (admin)

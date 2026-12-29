@@ -541,11 +541,17 @@ if(!document.hidden) liveStart();
   $('s-ci').min = today; $('s-co').min = today;
   try { const q = JSON.parse(sessionStorage.getItem('rc_q') || 'null'); if(q && q.ci >= today){ $('s-ci').value = q.ci; $('s-co').value = q.co; $('s-cats').value = q.cats; } } catch(e) {}
   renderSkeleton();
+  // speed: show rooms at once from the last visit's copy (prices/settings), then refresh it from the server in the background
+  let early = null;
+  try { early = JSON.parse(localStorage.getItem('rc_cfg') || 'null'); } catch(e) {}
+  if(early && early.ok && Array.isArray(early.room_types)){ applyConfig(early); if($('s-ci').value && $('s-co').value) check(); } else early = null;
   post({action:'config'}).then(c => {
     if(!c || !c.ok) throw new Error('config');
+    try { localStorage.setItem('rc_cfg', JSON.stringify(c)); } catch(e) {}
     applyConfig(c);
-    if($('s-ci').value && $('s-co').value) check();
+    if(!early && $('s-ci').value && $('s-co').value) check();
   }).catch(() => {
+    if(early) return;                                   // keep showing the saved copy
     ROOMS = null;
     $('room-list').setAttribute('aria-busy', 'false');
     $('room-list').innerHTML = `<div class="empty">โหลดข้อมูลห้องไม่ได้ตอนนี้<br><button class="btn quiet" style="margin-top:12px" type="button" onclick="location.reload()">ลองใหม่</button> <a class="btn line" style="margin-top:12px" href="${LINE_URL}" target="_blank" rel="noopener" data-ev="line_click" data-pl="room">ถามทาง LINE</a></div>`;
