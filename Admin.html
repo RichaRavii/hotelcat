@@ -654,9 +654,11 @@ function renderAll(){
 // ---------- v6 navigation (sidebar on computers, bottom bar on phones)
 const APP_VERSION = 7;
 // ---------- version + what's new (newest first). Bump ADMIN_BUILD here AND in Code.gs on every back-office release.
-const ADMIN_BUILD = 87;
+const ADMIN_BUILD = 89;
 const VER_LABEL = b => (b / 10).toFixed(1);
 const CHANGELOG = [
+  {v:89, d:'30 ธ.ค. 69', items:['เช็คเอาท์ 2 ขั้น: ตรวจบิลก่อน แล้วค่อยกดยืนยันบันทึกเงิน', 'ภาพใบสรุปค่าบริการ ส่งทาง LINE / บันทึกลงมือถือ / คัดลอกข้อความ · เปิดย้อนหลังได้จากการจองที่เช็คเอาท์แล้ว']},
+  {v:88, d:'30 ธ.ค. 69', items:['ลิงก์ตัวอย่างกล้องสำหรับห้องว่าง ส่งให้ลูกค้าที่ยังไม่ได้จองดูได้ 1 / 3 / 24 ชม. · มีน้องเช็คอินห้องนั้นเมื่อไหร่ ลิงก์ปิดเองทันที']},
   {v:87, d:'29 ธ.ค. 69', items:['ห้องเดียวใส่น้องบ้านเดียวกันกี่ตัวก็ได้ (หลังบ้านเตือนแต่ไม่บล็อก) · คิดน้องเพิ่มตัวละตามราคาห้อง', 'ช่อง "จองเว็บได้ (ตัว/ห้อง)" ในตั้งค่าห้อง = จำนวนที่ลูกค้าจองผ่านเว็บได้']},
   {v:86, d:'29 ธ.ค. 69', items:['แจ้งเตือน LINE ทันทีเมื่อมีคำขอจองใหม่จากเว็บ (ชื่อ เบอร์ น้อง วันที่ ห้อง ยอด)', 'ปุ่มส่งข้อความทดสอบ LINE ในหน้าตั้งค่า']},
   {v:85, d:'29 ธ.ค. 69', items:['หน้าใหม่ "สรุปยอด": รายได้ การจอง น้องแมว อัตราเข้าพัก ลูกค้าใหม่/เก่า ของแต่ละเดือน', 'แต่ละห้องได้เท่าไหร่ พักกี่วัน กดดูประวัติการจองของห้องนั้นได้', 'รายการจองทั้งเดือน: ใคร ห้องไหน กี่วัน ยอดเท่าไหร่ จ่ายแล้วหรือยัง', 'กราฟ 12 เดือน, วันที่น้องพักเยอะสุด, วันในสัปดาห์ที่มาฝากเยอะสุด', 'เว็บจองและหน้าแรกโหลดเร็วขึ้น']},
@@ -1257,7 +1259,7 @@ function openBooking(id, preset){
       'รอยืนยัน': `<button class="btn sky" data-st="ยืนยันแล้ว">✓ ยืนยันการจอง</button><button class="btn ok" data-st="เข้าพัก">🛬 เช็คอินเลย</button>`,
       'ยืนยันแล้ว': `<button class="btn ok" data-st="เข้าพัก">🛬 เช็คอิน</button>`,
       'เข้าพัก': `<button class="btn" onclick="openCheckout('${esc(src.booking_id)}')">🏡 เช็คเอาท์</button><button class="btn sec" type="button" onclick="camInviteFor('${esc(src.booking_id)}')">📷 ส่งลิงก์ดูกล้อง</button>`,
-      'เช็คเอาท์แล้ว': '', 'ยกเลิก': `<button class="btn sec" data-st="รอยืนยัน">กู้คืนเป็นรอยืนยัน</button>`
+      'เช็คเอาท์แล้ว': `<button class="btn sec" type="button" onclick="billShow('${esc(src.booking_id)}')">🧾 ใบสรุปบิล</button>`, 'ยกเลิก': `<button class="btn sec" data-st="รอยืนยัน">กู้คืนเป็นรอยืนยัน</button>`
     }[src.status] || '';
     return head(src ? `การจอง ${esc(src.booking_id)} ${stBadge(src.status)}` : '＋ สร้างการจอง',
       src ? `สร้างโดย ${esc(src.created_by || src.source)} · ${stamp(src.created_at)}${src.updated_by ? ' · แก้ล่าสุด ' + esc(src.updated_by) + ' ' + stamp(src.updated_at) : ''}` : '') + `<div class="mb">
@@ -1410,23 +1412,145 @@ function openCheckout(id){
       <label><input type="radio" name="pay" value="โอน"> โอนเงิน / พร้อมเพย์</label>
       <label><input type="radio" name="pay" value=""> ยังไม่ชำระ (บันทึกเช็คเอาท์อย่างเดียว)</label>
     </div>`}
-  </div><div class="mf"><button class="btn sec" onclick="closeModal()">ยกเลิก</button><button class="btn" id="co-go">ยืนยันเช็คเอาท์</button></div>`;
+  </div><div class="mf"><button class="btn sec" onclick="closeModal()">ยกเลิก</button><button class="btn" id="co-go">ถัดไป: ตรวจบิล →</button></div>`;
   }, 'sm');
   m.form = true;
   m.after = el => {
     el.querySelector('#co-d').addEventListener('change', e => { co.date = e.target.value || DB.today; paint(m); });
     el.querySelector('#co-t').addEventListener('change', e => { co.time = e.target.value || co.time; paint(m); });
     el.querySelector('#co-go').addEventListener('click', async () => {
-      const pay = (el.querySelector('input[name=pay]:checked') || {}).value || '';
-      const body = {action:'setStatus', booking_id:id, status:'เช็คเอาท์แล้ว', checkout_date: co.date, checkout_time: co.time};
-      if(pay === 'wallet') body.charge_wallet = true; else if(pay) body.paid_method = pay;
-      const r = await api(body);
-      if(!r.ok) return;
-      upsert(DB.bookings, 'booking_id', r.booking); if(r.tx) DB.wallet.push(r.tx);
-      closeModal(); closeModal(); toast('เช็คเอาท์เรียบร้อย ส่งน้องกลับบ้าน 🏡'); renderAll(); refreshModals();
+      const pay = paidAlready ? null : ((el.querySelector('input[name=pay]:checked') || {}).value || '');
+      const b = Object.assign({}, b0, {checkout_date: co.date, checkout_time: co.time});
+      await billConfirm(b, pay, async () => {                  // step 2: check the bill, money is saved only here
+        const body = {action:'setStatus', booking_id:id, status:'เช็คเอาท์แล้ว', checkout_date: co.date, checkout_time: co.time};
+        if(pay === 'wallet') body.charge_wallet = true; else if(pay) body.paid_method = pay;
+        const r = await api(body);
+        if(!r.ok) return false;
+        upsert(DB.bookings, 'booking_id', r.booking); if(r.tx) DB.wallet.push(r.tx);
+        closeModal(); closeModal(); closeModal(); toast('เช็คเอาท์เรียบร้อย ส่งน้องกลับบ้าน 🏡'); renderAll(); refreshModals();
+        billShow(id);
+        return true;
+      });
     });
   };
   paint(m);
+}
+
+// ---------- BILL (checkout summary picture: check it before money is saved, then send to LINE or save to the phone)
+const PAY_TXT = {wallet:'ตัดจากกระเป๋าเงินสมาชิก', 'เงินสด':'เงินสด', 'โอน':'โอนเงิน / พร้อมเพย์', '':'ยังไม่ชำระ'};
+// b = the booking as it will be (or is) after check-out · pay = the chosen way (wallet / เงินสด / โอน / '') or null = use what is saved
+function billData(b, pay){
+  const bl = bill(b), o = owner(b.member_id), s = DB.settings || {};
+  const paid = pay === null ? b.paid === 'Y' : pay !== '';
+  const method = pay === null ? (b.pay_method || (paid ? 'ชำระแล้ว' : '')) : (pay === 'wallet' ? 'กระเป๋าเงิน' : pay);
+  const w = walletOf(b.member_id);
+  const walletAfter = method === 'กระเป๋าเงิน' ? (pay === null ? w.bal : w.bal - bl.total) : null;
+  const lines = [['ค่าห้อง ' + bl.n + ' วัน × ' + baht(bl.per) + ' ฿', bl.n * bl.per]];
+  if(bl.more) lines.push(['น้องเพิ่ม ' + bl.more + ' ตัว × ' + baht(bl.ex) + ' ฿ × ' + bl.n + ' วัน', bl.n * bl.ex * bl.more]);
+  if(Number(b.extra)) lines.push(['บริการเพิ่ม', Number(b.extra)]);
+  if(Number(b.discount)) lines.push(['ส่วนลด', -Number(b.discount)]);
+  return {
+    hotel: s.hotel_name || 'Richa Cats Hotel', contact: [s.phone ? 'โทร ' + s.phone : '', s.line_oa ? 'LINE ' + s.line_oa : ''].filter(Boolean).join(' · '),
+    id: b.booking_id, issued: dLong(DB.today), owner: o.name || '', cats: bkCats(b).map(c => c.name).join(', ') || '–',
+    rooms: (roomsOf(b.room).join(' + ') || '–') + (b.room_type ? ' · ' + b.room_type : ''),
+    stay: dLong(b.checkin_date) + ' ' + (b.checkin_time || s.checkin_time || '') + '  →  ' + dLong(b.checkout_date) + ' ' + (b.checkout_time || s.checkout_time || ''),
+    days: bl.n, lines, total: bl.total, paid, method, walletAfter
+  };
+}
+function billText(d){
+  return `🧾 ${d.hotel} · สรุปค่าบริการ
+เลขที่ ${d.id} · ${d.issued}
+👤 ${d.owner}
+🐈 ${d.cats}
+🏠 ห้อง ${d.rooms}
+📅 ${d.stay} (${d.days} วัน)
+${d.lines.map(l => '• ' + l[0] + '  ' + (l[1] < 0 ? '−' : '') + baht(Math.abs(l[1])) + ' ฿').join('\n')}
+💰 รวม ${baht(d.total)} บาท · ${d.paid ? 'ชำระแล้ว (' + d.method + ')' : 'ยังไม่ชำระ'}${d.walletAfter !== null ? '\nคงเหลือในกระเป๋า ' + baht(d.walletAfter) + ' บาท' : ''}
+ขอบคุณที่ไว้วางใจให้เราดูแลน้อง ๆ ค่ะ 🐾`;
+}
+// draws the bill on a canvas (Thai fonts from the page) -> PNG blob
+async function billPng(d){
+  try { await Promise.all(['500 34px Mitr', '700 30px "Noto Sans Thai"', '400 26px "Noto Sans Thai"'].map(f => document.fonts.load(f))); } catch(e) {}
+  const W = 760, P = 40, S = 2, F = 'Noto Sans Thai, Leelawadee UI, Tahoma, sans-serif';
+  const probe = document.createElement('canvas').getContext('2d');
+  const wrap = (text, font, max) => {                                  // split at spaces/commas; long Thai runs by character
+    probe.font = font; const out = []; let cur = '';
+    String(text).split(/(\s+|,\s*)/).forEach(part => {
+      if(probe.measureText(cur + part).width <= max) { cur += part; return; }
+      if(cur.trim()) out.push(cur.trim()); cur = '';
+      for(const ch of part){ if(probe.measureText(cur + ch).width > max){ out.push(cur); cur = ''; } cur += ch; }
+    });
+    if(cur.trim()) out.push(cur.trim()); return out.length ? out : [''];
+  };
+  const info = [['ลูกค้า', d.owner], ['น้องแมว', d.cats], ['ห้องพัก', d.rooms], ['เข้าพัก', d.stay + '  (' + d.days + ' วัน)']]
+    .map(([k, v]) => [k, wrap(v, '500 22px ' + F, W - P * 2 - 120)]);
+  const H = 200 + 70 + info.reduce((t, x) => t + x[1].length * 32 + 12, 0) + 30 + d.lines.length * 40 + 120 + (d.walletAfter !== null ? 34 : 0) + 120;
+  const cv = document.createElement('canvas'); cv.width = W * S; cv.height = H * S;
+  const c = cv.getContext('2d'); c.scale(S, S); c.textBaseline = 'alphabetic';
+  c.fillStyle = '#FBF7F2'; c.fillRect(0, 0, W, H);
+  c.fillStyle = '#8D2234'; c.fillRect(0, 0, W, 150);
+  const logo = document.querySelector('.brand img, .login img');
+  if(logo && logo.complete && logo.naturalWidth){
+    c.save(); c.beginPath(); c.arc(P + 44, 75, 44, 0, Math.PI * 2); c.fillStyle = '#fff'; c.fill(); c.clip(); c.drawImage(logo, P, 31, 88, 88); c.restore();
+  }
+  c.fillStyle = '#fff'; c.font = '500 34px Mitr, ' + F; c.fillText(d.hotel, P + 108, 70);
+  c.font = '400 19px ' + F; c.fillStyle = 'rgba(255,255,255,.85)'; c.fillText(d.contact || 'โรงแรมแมว ดูแลเหมือนอยู่บ้าน', P + 108, 104);
+  let y = 200;
+  c.fillStyle = '#2B2118'; c.font = '500 28px Mitr, ' + F; c.fillText('ใบสรุปค่าบริการ', P, y);
+  c.font = '400 18px ' + F; c.fillStyle = '#7A6A5C'; c.textAlign = 'right'; c.fillText('เลขที่ ' + d.id + ' · ' + d.issued, W - P, y); c.textAlign = 'left';
+  y += 26; c.strokeStyle = '#E8DDD0'; c.lineWidth = 1.5; c.beginPath(); c.moveTo(P, y); c.lineTo(W - P, y); c.stroke(); y += 40;
+  info.forEach(([k, vs]) => {
+    c.font = '400 20px ' + F; c.fillStyle = '#7A6A5C'; c.fillText(k, P, y);
+    c.font = '500 22px ' + F; c.fillStyle = '#2B2118'; vs.forEach((v, i) => c.fillText(v, P + 120, y + i * 32));
+    y += vs.length * 32 + 12;
+  });
+  y += 6; c.beginPath(); c.moveTo(P, y); c.lineTo(W - P, y); c.stroke(); y += 40;
+  d.lines.forEach(([label, amt]) => {
+    c.font = '400 22px ' + F; c.fillStyle = '#2B2118'; c.fillText(label, P, y);
+    c.textAlign = 'right'; c.fillStyle = amt < 0 ? '#B42318' : '#2B2118'; c.fillText((amt < 0 ? '−' : '') + baht(Math.abs(amt)) + ' ฿', W - P, y); c.textAlign = 'left';
+    y += 40;
+  });
+  c.fillStyle = '#F3E6E8'; c.fillRect(P - 12, y - 10, W - P * 2 + 24, 76);
+  c.fillStyle = '#8D2234'; c.font = '700 24px ' + F; c.fillText('รวมทั้งสิ้น', P + 6, y + 38);
+  c.font = '500 38px Mitr, ' + F; c.textAlign = 'right'; c.fillText(baht(d.total) + ' บาท', W - P - 6, y + 42); c.textAlign = 'left';
+  y += 110;
+  c.font = '700 22px ' + F; c.fillStyle = d.paid ? '#176346' : '#B42318';
+  c.fillText(d.paid ? '✓ ชำระแล้ว · ' + d.method : 'ยังไม่ชำระ', P, y);
+  if(d.walletAfter !== null){ y += 34; c.font = '400 20px ' + F; c.fillStyle = '#7A6A5C'; c.fillText('คงเหลือในกระเป๋าเงินสมาชิก ' + baht(d.walletAfter) + ' บาท', P, y); }
+  y += 60; c.textAlign = 'center'; c.font = '400 20px ' + F; c.fillStyle = '#7A6A5C';
+  c.fillText('ขอบคุณที่ไว้วางใจให้เราดูแลน้อง ๆ ค่ะ 🐾', W / 2, y); c.textAlign = 'left';
+  return await new Promise(res => cv.toBlob(res, 'image/png'));
+}
+function billFile(d){ return 'บิล_' + d.id + '.png'; }
+function billSave(blob, name){
+  const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name; document.body.appendChild(a); a.click();
+  setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 2000);
+}
+async function billShare(blob, name, text){
+  const file = new File([blob], name, {type:'image/png'});
+  if(navigator.canShare && navigator.canShare({files:[file]})){ try { await navigator.share({files:[file], title:'ใบสรุปค่าบริการ'}); return; } catch(e) { if(e && e.name === 'AbortError') return; } }
+  billSave(blob, name); toast('บันทึกรูปบิลแล้ว · เปิด LINE แล้วแนบรูปส่งให้ลูกค้าได้เลย');
+}
+// step 2 of check-out: the bill exactly as it will be saved. Nothing is written until "ยืนยัน".
+async function billConfirm(b, pay, onOk){
+  const d = billData(b, pay), blob = await billPng(d), url = URL.createObjectURL(blob);
+  openModal('billcheck', () => head('🧾 ตรวจบิลก่อนยืนยัน', 'ตรวจยอดและวิธีชำระ แล้วกดยืนยัน') + `<div class="mb">
+    <img src="${url}" alt="บิล" style="width:100%;border:1px solid var(--line);border-radius:12px;display:block">
+    ${pay === '' ? '<div class="hint" style="margin-top:10px;background:var(--amber-soft);color:#7A4F12">บันทึกเป็น <b>ยังไม่ชำระ</b> · รายการนี้จะไปอยู่ใน "ยังไม่ได้ชำระ"</div>' : ''}
+  </div><div class="mf"><button class="btn sec" type="button" onclick="closeModal()">← แก้ไข</button><button class="btn" type="button" id="bill-ok">✓ ยืนยัน ${baht(d.total)} บาท</button></div>`, 'sm');
+  document.getElementById('bill-ok').onclick = async e => { e.target.disabled = true; e.target.textContent = 'กำลังบันทึก…'; const ok = await onOk(); if(!ok){ e.target.disabled = false; e.target.textContent = '✓ ยืนยัน ' + baht(d.total) + ' บาท'; } };
+}
+// after check-out (or any time later from the booking): the bill picture to send or save
+async function billShow(id){
+  const b = DB.bookings.find(x => x.booking_id === id); if(!b) return;
+  const d = billData(b, null), blob = await billPng(d), url = URL.createObjectURL(blob), name = billFile(d);
+  window._bill = {blob, name, text: billText(d)};
+  openModal('billshow', () => head('🧾 ใบสรุปค่าบริการ', esc(d.id) + ' · ' + esc(d.owner)) + `<div class="mb">
+    <img src="${url}" alt="บิล" style="width:100%;border:1px solid var(--line);border-radius:12px;display:block">
+  </div><div class="mf" style="flex-wrap:wrap;gap:8px">
+    <button class="btn sec" type="button" onclick="navigator.clipboard.writeText(window._bill.text).then(()=>toast('คัดลอกข้อความบิลแล้ว'))">คัดลอกข้อความ</button>
+    <button class="btn sec" type="button" onclick="billSave(window._bill.blob, window._bill.name)">⬇ บันทึกรูป</button>
+    <button class="btn" type="button" style="background:#06C755;border-color:#06C755" onclick="billShare(window._bill.blob, window._bill.name, window._bill.text)">ส่งรูปทาง LINE</button></div>`, 'sm');
 }
 
 // ---------- WALLET
@@ -1655,8 +1779,10 @@ async function renderCams(){
         ${bk && c.link_active ? `<button class="btn sm" type="button" onclick="camCopyFor('${esc(bk.booking_id)}')">📋 คัดลอกลิงก์</button>` : ''}
         ${bk ? `<button class="btn sec sm" type="button" onclick="camInviteFor('${esc(bk.booking_id)}', ${c.link_active ? 'true' : 'false'})">📷 ${c.link_active ? 'สร้างลิงก์ใหม่' : 'ส่งลิงก์ดูกล้อง'}</button>` : ''}
         ${bk && c.link_active ? `<button class="btn sec sm" type="button" style="color:var(--rose)" onclick="camRevokeFor('${esc(bk.booking_id)}')">ยกเลิกลิงก์</button>` : ''}
+        ${!bk && c.enabled && c.demo ? `<button class="btn sm" type="button" onclick="camDemoCopy('${esc(c.room)}')">📋 คัดลอกลิงก์ตัวอย่าง</button><button class="btn sec sm" type="button" style="color:var(--rose)" onclick="camDemoRevoke('${esc(c.room)}')">ปิดลิงก์ตัวอย่าง</button>` : ''}
+        ${!bk && c.enabled && !c.demo && !c.conflict ? `<button class="btn sec sm" type="button" onclick="camDemoNew('${esc(c.room)}')">🔗 ลิงก์ตัวอย่าง (ห้องว่าง)</button>` : ''}
         ${admin ? `<button class="btn sec sm" type="button" onclick="camEdit('${esc(c.room)}')">แก้ไข</button>` : ''}
-      </div></div>`;
+      </div>${!bk && c.demo ? `<div class="small" style="margin-top:8px;color:var(--sky)">🔗 ลิงก์ตัวอย่างเปิดอยู่ ถึง ${esc(camTime(c.demo.until))} · เปิดแล้ว ${c.demo.uses} ครั้ง</div>` : ''}</div>`;
   }).join('');
   v.innerHTML = `
     <div class="card"><div class="row" style="align-items:center;gap:10px;flex-wrap:wrap"><h3 style="margin:0">📷 กล้องดูน้องออนไลน์</h3>${chip(flagTxt)}<span class="sp"></span>
@@ -1695,6 +1821,43 @@ async function camFlags(yn){
   if(yn === 'N' && !confirm('ปิดการดูกล้องของลูกค้าทุกห้องทันที?')) return;
   const r = await api({action:'saveSettings', settings: yn === 'Y' ? {live_camera_enabled:'Y', live_camera_customer_enabled:'Y'} : {live_camera_customer_enabled:'N'}});
   if(r.ok){ DB.settings = r.settings; toast(yn === 'Y' ? 'เปิดให้ลูกค้าดูกล้องแล้ว' : 'ปิดการดูของลูกค้าทุกห้องแล้ว'); renderCams(); }
+}
+// demo link: a short look at an EMPTY room for someone who has not booked yet (ends at once when a cat checks in to that room)
+const camTime = ms => new Date(ms).toLocaleString('th-TH', {timeZone:'Asia/Bangkok', day:'numeric', month:'short', hour:'2-digit', minute:'2-digit'}) + ' น.';
+function camDemoNew(room){
+  openModal('camdemo', () => head('🔗 ลิงก์ตัวอย่าง ห้อง ' + esc(room), 'สำหรับลูกค้าที่อยากเห็นกล้องก่อนจอง') + `<div class="mb">
+    <div class="small" style="margin-bottom:10px">ลูกค้าดูได้เฉพาะห้อง ${esc(room)} ตอนที่<b>ไม่มีน้องพัก</b>เท่านั้น ถ้ามีน้องเช็คอินห้องนี้ ลิงก์จะปิดเองทันที · ก่อนส่งเช็กว่าในห้องไม่มีของส่วนตัวของลูกค้าคนก่อน</div>
+    <label class="l">ให้ดูได้นาน</label>
+    <div class="row" style="gap:8px;flex-wrap:wrap">${[1, 3, 24].map(h => `<button class="btn ${h === 3 ? '' : 'sec'}" type="button" onclick="camDemoMake('${esc(room)}', ${h})">${h} ชั่วโมง</button>`).join('')}</div></div>`, 'sm');
+}
+async function camDemoMake(room, hours){
+  const r = await api({action:'camDemo', room, hours});
+  if(!r.ok){ if(r.error === 'room_in_use') toast('ห้องนี้มีน้องพักอยู่ ส่งลิงก์ตัวอย่างไม่ได้', true); return; }
+  closeModal();                                         // the hour picker
+  camShowDemo(r); if(CUR === 'cams') renderCams();
+}
+async function camDemoCopy(room){
+  const r = await api({action:'camDemoLink', room});
+  if(!r.ok){ toast('ลิงก์ตัวอย่างหมดอายุแล้ว สร้างใหม่ได้เลย', true); if(CUR === 'cams') renderCams(); return; }
+  camShowDemo(r);
+}
+async function camDemoRevoke(room){
+  if(!confirm('ปิดลิงก์ตัวอย่างห้อง ' + room + '? คนที่กำลังดูอยู่จะถูกตัดทันที')) return;
+  const r = await api({action:'camDemoRevoke', room});
+  if(r.ok){ toast('ปิดลิงก์ตัวอย่างแล้ว'); if(CUR === 'cams') renderCams(); }
+}
+function camShowDemo(r){
+  const msg = `ตัวอย่างกล้องห้องพักของ Richa Cat Hotel ค่ะ 🐱
+
+📹 ${r.link}
+
+ลิงก์นี้ดูได้ถึง ${camTime(r.until)} (ตอนนี้ห้องยังว่าง ไม่มีน้องพัก)
+เวลาน้องมาพักกับเรา จะได้ลิงก์ส่วนตัวไว้ดูน้องได้ตลอดการเข้าพักเลยค่ะ 🐾`;
+  openModal('caminvite', () => head('🔗 ลิงก์ตัวอย่าง ห้อง ' + esc(r.room), 'ใช้ได้ถึง ' + esc(camTime(r.until))) + `<div class="mb">
+    ${!(r.flags.enabled && r.flags.customer) ? '<div class="small" style="color:var(--rose);margin-bottom:8px">ตอนนี้ระบบกล้องปิดอยู่ ลูกค้าเปิดลิงก์ได้ แต่จะเห็นข้อความว่ากล้องไม่พร้อม</div>' : ''}
+    <label class="l">ข้อความสำหรับส่งทาง LINE</label><textarea id="cam-msg" readonly style="min-height:150px">${esc(msg)}</textarea>
+    <div class="row" style="margin-top:12px;flex-wrap:wrap;gap:8px"><button class="btn sec" type="button" onclick="navigator.clipboard.writeText($('cam-msg').value).then(()=>toast('คัดลอกแล้ว ไปวางใน LINE ได้เลย'))">คัดลอกข้อความ</button><span class="sp"></span>
+      <button class="btn" type="button" style="background:#06C755;border-color:#06C755" onclick="camShareLine()">ส่งทาง LINE</button></div></div>`, 'sm');
 }
 // phone: the system share sheet (pick LINE → the customer's chat); computer: LINE's own share page
 function camShareLine(){
