@@ -493,6 +493,8 @@ const ERR = {
   not_checked_in:'ส่งลิงก์ดูกล้องได้หลังเช็คอินเท่านั้น', no_link:'ยังไม่มีลิงก์ที่ใช้ได้ของการจองนี้', room_conflict:'ห้องนี้มีการจองสถานะ "เข้าพัก" มากกว่า 1 บ้าน — เช็คเอาท์บ้านเดิมก่อน แล้วค่อยส่งลิงก์', no_camera:'ห้องของการจองนี้ยังไม่มีกล้องที่เปิดใช้งาน (ตั้งค่าที่เมนู กล้องห้องพัก)',
   bad_path:'ชื่อกล้องใช้ได้เฉพาะ a-z 0-9 และ _ เช่น cam_s1', path_in_use:'ชื่อกล้องนี้ใช้กับห้องอื่นอยู่แล้ว',
   too_many_cats:'น้องแมวเกินจำนวนที่ห้องรับได้ — แตะเลือกเพิ่มอีกห้อง (เลือกได้หลายห้อง)',
+  outside_hours_admin:'เวลานี้อยู่นอกเวลาทำการ — ให้แอดมินเป็นคนบันทึก (กรณีพิเศษ)', room_occupied:'ห้องนี้ยังมีน้องบ้านอื่นเข้าพักอยู่ — เช็คเอาท์บ้านเดิมก่อน หรือเลือกห้องอื่น',
+  bad_time:'เวลาไม่ถูกต้อง', past_time:'เวลาผ่านไปแล้ว',
   auth:'เซสชันหมดอายุ กรุณาล็อกอินใหม่', forbidden:'ไม่มีสิทธิ์ทำรายการนี้ (เฉพาะแอดมิน)', invalid_login:'ชื่อหรือ PIN ไม่ถูกต้อง', locked:'ใส่ PIN ผิดหลายครั้ง ล็อก 15 นาที',
   busy:'ระบบไม่ว่าง ลองใหม่อีกครั้ง', not_found:'ไม่พบข้อมูล (อาจถูกลบไปแล้ว ลองรีเฟรช)', need_owner_name:'กรุณากรอกชื่อเจ้าของ', need_owner:'กรุณาเลือกเจ้าของ',
   need_cat:'กรุณาเลือกน้องแมวอย่างน้อย 1 ตัว', need_cat_name:'กรุณากรอกชื่อน้องแมว', bad_date:'วันที่ไม่ถูกต้อง', bad_range:'วันรับกลับต้องไม่ก่อนวันมาฝาก',
@@ -539,8 +541,25 @@ function toast(msg, bad){ const t = $('toast'); t.textContent = msg; t.className
 // ---------- date helpers
 function addDays(ymd, n){ const d = new Date(ymd + 'T00:00:00Z'); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10); }
 function nights(a, b){ if(!a || !b) return 0; return Math.max(0, Math.round((Date.parse(b + 'T00:00:00Z') - Date.parse(a + 'T00:00:00Z')) / 86400000)); }
+// v9: bookings made after the switch are billed per night (b.billing === 'night'); older ones keep the 24-hour rule below
+const isNight = b => String(b.billing || '') === 'night';
+const tmin = t => { const m = /^(\d\d):(\d\d)$/.exec(String(t || '')); return m ? Number(m[1]) * 60 + Number(m[2]) : null; };
+function hotelHours(){
+  const s = (DB && DB.settings) || {}, t = (k, d) => tmin(s[k]) !== null ? s[k] : d, p = (k, d) => { const n = Number(s[k]); return String(s[k] || '').trim() !== '' && isFinite(n) && n >= 0 ? n : d; };
+  return {open: t('open_time', '08:00'), close: t('close_time', '19:00'), earlyBefore: t('early_checkin_before', '10:00'), earlyPct: p('early_fee_pct', 50),
+    freeUntil: t('late_free_until', '13:00'), halfUntil: t('late_half_until', '17:00'), latePct: p('late_fee_pct', 50), clean: p('cleaning_minutes', 60)};
+}
+const dayUnit = b => isNight(b) ? 'คืน' : 'วัน';
+// Early / Late badges for a booking (night billing only)
+function feeBadges(b){
+  if(!isNight(b)) return '';
+  const nb = bill(b), H = hotelHours();
+  return (nb.early ? `<span class="chip-s" style="background:var(--amber-soft);color:#7A4F12" title="มาฝากก่อน ${esc(H.earlyBefore)} น.">Early</span> ` : '') +
+    (nb.late ? `<span class="chip-s" style="background:${nb.lateKind === 'night' ? 'var(--rose-soft);color:var(--rose)' : 'var(--amber-soft);color:#7A4F12'}">${nb.lateKind === 'night' ? '+1 คืน' : 'Late'}</span>` : '');
+}
 // billing days: 24 h from drop-off; pick-up up to grace_hours late is free (same rule as Code.gs)
 function units(b){
+  if(isNight(b)){ if(!b.checkin_date || !b.checkout_date) return 1; return b.checkout_date <= b.checkin_date ? 1 : Math.max(1, nights(b.checkin_date, b.checkout_date)); }
   const s = (DB && DB.settings) || {};
   const ta = /^\d\d:\d\d$/.test(b.checkin_time || '') ? b.checkin_time : (s.checkin_time || '12:00');
   const tb = /^\d\d:\d\d$/.test(b.checkout_time || '') ? b.checkout_time : (s.checkout_time || '12:00');
@@ -551,7 +570,25 @@ function units(b){
 const ncats = b => String(b.cat_ids || '').split(',').filter(x => x.trim()).length || 1;
 function bill(b){
   const n = units(b), per = Number(b.price_per_night) || 0, ex = Number(b.extra_cat_price) || 0, more = Math.max(0, ncats(b) - Math.max(1, roomsOf(b.room).length));
-  return {n, per, ex, more, room: n * (per + ex * more), total: Math.max(0, n * (per + ex * more) + (Number(b.extra) || 0) - (Number(b.discount) || 0))};
+  const nightly = per + ex * more, adj = (Number(b.extra) || 0) - (Number(b.discount) || 0);
+  if(!isNight(b)) return {n, per, ex, more, nightly, early: 0, late: 0, lateKind: '', night: false, room: n * nightly, total: Math.max(0, n * nightly + adj)};
+  const H = hotelHours(), same = b.checkout_date <= b.checkin_date;
+  const ci = tmin(b.checkin_time) !== null ? b.checkin_time : '12:00', co = tmin(b.checkout_time) !== null ? tmin(b.checkout_time) : 720;
+  const early = !same && tmin(ci) < tmin(H.earlyBefore) ? Math.round(nightly * H.earlyPct / 100) : 0;
+  const lateKind = same || co <= tmin(H.freeUntil) ? '' : co <= tmin(H.halfUntil) ? 'late' : 'night';
+  const late = lateKind === 'late' ? Math.round(nightly * H.latePct / 100) : lateKind === 'night' ? nightly : 0;
+  return {n, per, ex, more, nightly, early, late, lateKind, night: true, room: n * nightly, total: Math.max(0, n * nightly + early + late + adj)};
+}
+// money lines of a booking (booking form, check-out, bill picture)
+function billLines(b){
+  const bl = bill(b), H = hotelHours(), u = dayUnit(b);
+  const L = [['ค่าห้อง ' + bl.n + ' ' + u + ' × ' + baht(bl.per) + ' ฿', bl.n * bl.per]];
+  if(bl.more) L.push(['น้องเพิ่ม ' + bl.more + ' ตัว × ' + baht(bl.ex) + ' ฿ × ' + bl.n + ' ' + u, bl.n * bl.ex * bl.more]);
+  if(bl.early) L.push(['Early Check-in (ก่อน ' + H.earlyBefore + ' น.) +' + H.earlyPct + '%', bl.early]);
+  if(bl.late) L.push([bl.lateKind === 'night' ? 'รับหลัง ' + H.halfUntil + ' น. +1 คืน' : 'Late Check-out +' + H.latePct + '%', bl.late]);
+  if(Number(b.extra)) L.push(['บริการเพิ่ม', Number(b.extra)]);
+  if(Number(b.discount)) L.push(['ส่วนลด', -Number(b.discount)]);
+  return L;
 }
 const TH_DOW = ['อา','จ','อ','พ','พฤ','ศ','ส'];
 const TH_MON = ['ม.ค.','ก.พ.','มี.ค.','เม.ย.','พ.ค.','มิ.ย.','ก.ค.','ส.ค.','ก.ย.','ต.ค.','พ.ย.','ธ.ค.'];
@@ -591,7 +628,7 @@ function bookingRow(b, extra){
     <div class="avs">${cs.slice(0, 3).map(c => avatar(c)).join('') || avatar(null)}</div>
     <div class="main" style="margin-left:10px">
       <div class="t">${esc(cs.map(c => c.name).join(', ') || '–')} <span class="muted small">· ${esc(o.name)}</span>${/ฝากด่วน/.test(b.staff_note || '') ? ' <span class="tagc">ลูกค้าเก่า</span>' : ''}</div>
-      <div class="s">${dShort(b.checkin_date)}${b.checkin_time ? ' ' + esc(b.checkin_time) : ''} → ${dShort(b.checkout_date)}${b.checkout_time ? ' ' + esc(b.checkout_time) : ''}<span class="dot">·</span>${units(b)} วัน${nx ? `<span class="dot">·</span><span class="next">${esc(nx)}</span>` : ''}</div>
+      <div class="s">${dShort(b.checkin_date)}${b.checkin_time ? ' ' + esc(b.checkin_time) : ''} → ${dShort(b.checkout_date)}${b.checkout_time ? ' ' + esc(b.checkout_time) : ''}<span class="dot">·</span>${units(b)} ${dayUnit(b)} ${feeBadges(b)}${nx ? `<span class="dot">·</span><span class="next">${esc(nx)}</span>` : ''}</div>
       ${extra || ''}
     </div>
     <div class="r">${roomPill(b.room)}<div style="margin-top:4px">${stBadge(b.status)}</div></div>
@@ -654,9 +691,10 @@ function renderAll(){
 // ---------- v6 navigation (sidebar on computers, bottom bar on phones)
 const APP_VERSION = 7;
 // ---------- version + what's new (newest first). Bump ADMIN_BUILD here AND in Code.gs on every back-office release.
-const ADMIN_BUILD = 89;
+const ADMIN_BUILD = 90;
 const VER_LABEL = b => (b / 10).toFixed(1);
 const CHANGELOG = [
+  {v:90, d:'1 ม.ค. 70', items:['คิดค่าบริการรายคืน (การจองใหม่) · การจองเดิมยังคิด 24 ชม. จนจบ', 'Early Check-in (มาฝากก่อน 10:00) +50% · Late Check-out (รับ 13:01–17:00) +50% · รับหลัง 17:00 +1 คืน · ตั้งค่าได้ในหน้าตั้งค่า', 'เช็กห้องว่างตามเวลาจริง เว้นทำความสะอาด 60 นาที · เช็คอินไม่ได้ถ้าบ้านเดิมยังไม่เช็คเอาท์', 'เวลานอก 08:00–19:00 แอดมินเท่านั้นบันทึกได้ · หน้าเว็บปิดรับจองนอกเวลาทำการ', 'ป้าย Early/Late และรายการค่าใช้จ่ายในการจอง เช็คเอาท์ และบิล']},
   {v:89, d:'30 ธ.ค. 69', items:['เช็คเอาท์ 2 ขั้น: ตรวจบิลก่อน แล้วค่อยกดยืนยันบันทึกเงิน', 'ภาพใบสรุปค่าบริการ ส่งทาง LINE / บันทึกลงมือถือ / คัดลอกข้อความ · เปิดย้อนหลังได้จากการจองที่เช็คเอาท์แล้ว']},
   {v:88, d:'30 ธ.ค. 69', items:['ลิงก์ตัวอย่างกล้องสำหรับห้องว่าง ส่งให้ลูกค้าที่ยังไม่ได้จองดูได้ 1 / 3 / 24 ชม. · มีน้องเช็คอินห้องนั้นเมื่อไหร่ ลิงก์ปิดเองทันที']},
   {v:87, d:'29 ธ.ค. 69', items:['ห้องเดียวใส่น้องบ้านเดียวกันกี่ตัวก็ได้ (หลังบ้านเตือนแต่ไม่บล็อก) · คิดน้องเพิ่มตัวละตามราคาห้อง', 'ช่อง "จองเว็บได้ (ตัว/ห้อง)" ในตั้งค่าห้อง = จำนวนที่ลูกค้าจองผ่านเว็บได้']},
@@ -1229,18 +1267,25 @@ async function delPhoto(pid){
 }
 
 // ---------- BOOKING modal (view + edit in one)
-function roomFree(roomName, ci, co, exceptId){
+function occOf(b){
+  const H = hotelHours(), ci = b.checkin_date, ciT = tmin(b.checkin_time) !== null ? b.checkin_time : '12:00', coT = tmin(b.checkout_time) !== null ? b.checkout_time : '12:00';
+  const s = ci + 'T' + ciT; let e = b.checkout_date + 'T' + coT; if(e <= s) e = addDays(ci, 1) + 'T12:00';
+  const d = new Date(e + ':00Z'); d.setUTCMinutes(d.getUTCMinutes() + H.clean);
+  return {s, e: d.toISOString().slice(0, 16), legacy: !isNight(b), ds: ci, de: b.checkout_date > ci ? b.checkout_date : addDays(ci, 1)};
+}
+const occClash = (a, b) => a.legacy && b.legacy ? (a.ds < b.de && b.ds < a.de) : (a.s < b.e && b.s < a.e);
+function roomFree(roomName, ci, co, exceptId, f){
   const r = roomOf(roomName); if(!r) return {free: 0, cap: 0};
-  const end = co > ci ? co : addDays(ci, 1);
+  const me = occOf(Object.assign({billing: 'night'}, f || {}, {checkin_date: ci, checkout_date: co}));
   const used = DB.bookings.filter(b => b.booking_id !== exceptId && roomsOf(b.room).includes(String(roomName)) && ['รอยืนยัน', 'ยืนยันแล้ว', 'เข้าพัก'].includes(b.status) &&
-    b.checkin_date < end && ci < (b.checkout_date > b.checkin_date ? b.checkout_date : addDays(b.checkin_date, 1))).length;
+    b.checkin_date && b.checkout_date && occClash(occOf(b), me)).length;
   return {free: used ? 0 : 1, cap: Number(r.capacity) || 1};
 }
 function openBooking(id, preset){
   let src = id ? DB.bookings.find(b => b.booking_id === id) : null;
   if(id && !src){ toast(ERR.not_found, true); return; }
   const f = src ? Object.assign({}, src) : Object.assign({booking_id:'', member_id:'', cat_ids:'', checkin_date: DB.today, checkin_time: DB.settings.checkin_time || '',
-    checkout_date: addDays(DB.today, 1), checkout_time: DB.settings.checkout_time || '', room:'', room_type:'', price_per_night:'', extra_cat_price:'', extra:'', discount:'', paid:'', pay_method:'',
+    checkout_date: addDays(DB.today, 1), checkout_time: '12:00', room:'', room_type:'', price_per_night:'', extra_cat_price:'', extra:'', discount:'', paid:'', pay_method:'', billing:'night',
     staff_note:'', customer_note:'', status:'ยืนยันแล้ว'}, preset || {});
   if(!src && f.room && !f.price_per_night){ const r = roomOf(f.room); if(r){ f.price_per_night = r.price; f.extra_cat_price = r.extra_cat || 0; f.room_type = r.type; } }
   let dirty = false;
@@ -1275,15 +1320,16 @@ function openBooking(id, preset){
         <div><label class="l">วันที่มาฝาก *</label><div class="row" style="flex-wrap:nowrap"><input type="date" data-f="checkin_date" value="${esc(f.checkin_date)}"><input type="time" data-f="checkin_time" value="${esc(f.checkin_time)}" style="width:110px"></div></div>
         <div><label class="l">วันที่รับกลับ *</label><div class="row" style="flex-wrap:nowrap"><input type="date" data-f="checkout_date" value="${esc(f.checkout_date)}"><input type="time" data-f="checkout_time" value="${esc(f.checkout_time)}" style="width:110px"></div></div>
       </div>
-      <label class="l">ห้องพัก ${f.room_type ? `<span style="font-weight:400">· ลูกค้าเลือก ${esc(f.room_type)}</span>` : ''} — คิด ${n} วัน (24 ชม. จากเวลามาฝาก)</label>
+      ${isNight(f) ? (() => { const H = hotelHours(), out = [f.checkin_time, f.checkout_time].filter(t => tmin(t) !== null && (tmin(t) < tmin(H.open) || tmin(t) > tmin(H.close))); return `<div class="small" style="margin:-4px 0 8px">${feeBadges(f)} <span class="muted">เปิดรับ-ส่ง ${esc(H.open)}–${esc(H.close)} น. · มาฝากก่อน ${esc(H.earlyBefore)} = Early · รับหลัง ${esc(H.freeUntil)} = Late · หลัง ${esc(H.halfUntil)} = +1 คืน</span>${out.length ? `<div style="color:var(--rose);margin-top:4px">⚠️ เวลา ${esc(out.join(', '))} อยู่นอกเวลาทำการ — แอดมินเท่านั้นที่บันทึกได้ (กรณีพิเศษ)</div>` : ''}</div>`; })() : ''}
+      <label class="l">ห้องพัก ${f.room_type ? `<span style="font-weight:400">· ลูกค้าเลือก ${esc(f.room_type)}</span>` : ''} — คิด ${n} ${isNight(f) ? 'คืน' : 'วัน (24 ชม. จากเวลามาฝาก · การจองแบบเดิม)'}</label>
       <div class="small muted" style="margin:-2px 0 6px">แตะเลือกได้หลายห้อง (บ้านเดียวกันหลายห้อง) · แตะซ้ำเพื่อเอาออก</div>
-      <div class="roomsel">${rooms.map(r => { const fr = roomFree(r.room, f.checkin_date, f.checkout_date, f.booking_id); const on = roomsOf(f.room).includes(String(r.room));
+      <div class="roomsel">${rooms.map(r => { const fr = roomFree(r.room, f.checkin_date, f.checkout_date, f.booking_id, f); const on = roomsOf(f.room).includes(String(r.room));
         return `<button type="button" data-room="${esc(r.room)}" class="${on ? 'on' : ''}${fr.free <= 0 && !on ? ' full' : ''}">${on ? '✓ ' : ''}${esc(r.room)} <small>${esc(r.type)} · ${baht(r.price)}฿ · ${fr.free <= 0 ? 'ไม่ว่าง' : 'ปกติ ' + fr.cap + ' ตัว'}</small></button>`; }).join('')}
         <button type="button" data-room="" class="${f.room ? '' : 'on'}">ยังไม่จัด<small>เลือกทีหลัง</small></button></div>
       ${picked.length ? `<div class="small" style="margin-top:6px;color:${ncats(f) > capAll ? 'var(--amber)' : 'var(--sage)'}">เลือก ${picked.length} ห้อง (${esc(picked.map(r => r.room).join(' + '))}) · น้องมา ${ncats(f)} ตัว${ncats(f) > capAll ? ` — มากกว่าปกติ (${capAll} ตัว) บ้านเดียวกันนอนห้องเดียวกันได้ · คิดน้องเพิ่มตามราคาห้อง` : ' ✓'}</div>` : ''}
       <div class="form">
-        <div><label class="l">ราคาห้อง/วัน ${picked.length > 1 ? '(รวม ' + picked.length + ' ห้อง)' : ''} (฿)</label><input type="number" min="0" data-f="price_per_night" value="${esc(f.price_per_night)}"></div>
-        <div><label class="l">น้องเพิ่ม (เกิน 1 ตัว/ห้อง) ฿/ตัว/วัน</label><input type="number" min="0" data-f="extra_cat_price" value="${esc(f.extra_cat_price)}"></div>
+        <div><label class="l">ราคาห้อง/${dayUnit(f)} ${picked.length > 1 ? '(รวม ' + picked.length + ' ห้อง)' : ''} (฿)</label><input type="number" min="0" data-f="price_per_night" value="${esc(f.price_per_night)}"></div>
+        <div><label class="l">น้องเพิ่ม (เกิน 1 ตัว/ห้อง) ฿/ตัว/${dayUnit(f)}</label><input type="number" min="0" data-f="extra_cat_price" value="${esc(f.extra_cat_price)}"></div>
         <div><label class="l">ค่าบริการเพิ่ม (฿)</label><input type="number" min="0" data-f="extra" value="${esc(f.extra)}" placeholder="อาบน้ำ, อาหารพิเศษ"></div>
         <div><label class="l">ส่วนลด (฿)</label><input type="number" min="0" data-f="discount" value="${esc(f.discount)}"></div>
         <div><label class="l">การชำระเงิน</label><select data-f="paid">${[['', 'ยังไม่ชำระ'], ['มัดจำ', 'มัดจำแล้ว'], ['Y', 'ชำระครบแล้ว']].map(p => `<option value="${p[0]}"${f.paid === p[0] ? ' selected' : ''}>${p[1]}</option>`).join('')}</select></div>
@@ -1291,7 +1337,7 @@ function openBooking(id, preset){
         <div class="full"><label class="l">โน้ตพนักงาน</label><textarea data-f="staff_note" placeholder="เช่น นำของเล่นมาเอง, ให้ยาหลังอาหารเช้า">${esc(f.staff_note)}</textarea></div>
         ${src ? '' : `<div class="full"><label class="l">สถานะเริ่มต้น</label><select data-f="status">${['ยืนยันแล้ว', 'รอยืนยัน', 'เข้าพัก'].map(s => `<option${f.status === s ? ' selected' : ''}>${s}</option>`).join('')}</select></div>`}
       </div>
-      <div class="total-box"><div><div class="muted small">${n} วัน × (${baht(bl.per)}${bl.more ? ' + ' + bl.more + ' ตัว × ' + baht(bl.ex) : ''})${Number(f.extra) ? ' + บริการ ' + baht(f.extra) : ''}${Number(f.discount) ? ' − ลด ' + baht(f.discount) : ''}</div>${w ? `<div class="small muted">กระเป๋าเงินลูกค้า: <b class="${w.bal < total ? 'neg' : 'pos'}">${baht(w.bal)} ฿</b></div>` : ''}</div><div class="v">${baht(total)} ฿</div></div>
+      <div class="total-box"><div><div class="muted small">${billLines(f).map(l => esc(l[0]) + ' ' + (l[1] < 0 ? '−' : '') + baht(Math.abs(l[1]))).join(' · ')}</div>${w ? `<div class="small muted">กระเป๋าเงินลูกค้า: <b class="${w.bal < total ? 'neg' : 'pos'}">${baht(w.bal)} ฿</b></div>` : ''}</div><div class="v">${baht(total)} ฿</div></div>
       ${src ? `<div class="card" style="margin-top:16px"><h3>📷 รูประหว่างเข้าพัก <span class="count">${photos.length}</span></h3>
         <div class="row" style="margin-bottom:8px">${bkCats(src).map(c => `<button class="btn sec sm" onclick="openCat('${esc(c.cat_id)}','${esc(src.booking_id)}')">${avatar(c)} &nbsp;เพิ่มรูป ${esc(c.name)}</button>`).join('')}</div>
         ${photos.length ? `<div class="gallery">${photos.map(p => `<figure><img loading="lazy" src="${photoUrl(p.drive_id)}" onclick="lightbox('${esc(p.drive_id)}')"><figcaption>${esc((cat(p.cat_id) || {}).name || '')} ${esc(p.caption)}<br>${stamp(p.created_at)}</figcaption></figure>`).join('')}</div>` : '<div class="muted small">ยังไม่มีรูป — ส่งรูปให้เจ้าของผ่าน LINE ได้จากอัลบั้มนี้</div>'}
@@ -1399,10 +1445,9 @@ function openCheckout(id){
       <div><label class="l">วันที่รับกลับจริง</label><input type="date" id="co-d" value="${esc(co.date)}" min="${esc(b0.checkin_date)}"></div>
       <div><label class="l">เวลารับกลับจริง</label><input type="time" id="co-t" value="${esc(co.time)}"></div>
     </div>
-    <dl class="kv" style="margin-top:10px"><dt>เข้าพัก</dt><dd>${dLong(b.checkin_date)} ${esc(b0.checkin_time || DB.settings.checkin_time || '')} → ${dLong(b.checkout_date)} ${esc(b.checkout_time)} · <b>คิด ${n} วัน</b></dd>
-    <dt>ค่าห้อง</dt><dd>${n} วัน × ${baht(bl.per)}${bl.more ? ` + น้องเพิ่ม ${bl.more} ตัว × ${baht(bl.ex)}` : ''} = ${baht(bl.room)} ฿</dd>
-    ${Number(b.extra) ? `<dt>บริการเพิ่ม</dt><dd>+ ${baht(b.extra)} ฿</dd>` : ''}${Number(b.discount) ? `<dt>ส่วนลด</dt><dd>− ${baht(b.discount)} ฿</dd>` : ''}</dl>
-    ${n !== planned.n ? `<div class="hint" style="margin-top:10px;background:var(--amber-soft);color:#7A4F12">จองไว้ ${planned.n} วัน · รับจริง ${n} วัน (${n > planned.n ? 'มารับช้ากว่ากำหนด' : 'มารับเร็วกว่ากำหนด'})</div>` : ''}
+    <dl class="kv" style="margin-top:10px"><dt>เข้าพัก</dt><dd>${dLong(b.checkin_date)} ${esc(b0.checkin_time || DB.settings.checkin_time || '')} → ${dLong(b.checkout_date)} ${esc(b.checkout_time)} · <b>คิด ${n} ${dayUnit(b)}</b> ${feeBadges(b)}</dd>
+    ${billLines(b).map(l => `<dt>${esc(l[0])}</dt><dd>${l[1] < 0 ? '− ' : ''}${baht(Math.abs(l[1]))} ฿</dd>`).join('')}</dl>
+    ${n !== planned.n || bl.late !== planned.late ? `<div class="hint" style="margin-top:10px;background:var(--amber-soft);color:#7A4F12">จองไว้ ${planned.n} ${dayUnit(b)}${planned.late ? ' + ' + (planned.lateKind === 'night' ? '+1 คืน' : 'Late') : ''} · รับจริง ${n} ${dayUnit(b)}${bl.late ? ' + ' + (bl.lateKind === 'night' ? '+1 คืน' : 'Late') : ''} (ยอดเปลี่ยน ${bl.total - planned.total >= 0 ? '+' : '−'}${baht(Math.abs(bl.total - planned.total))} ฿)</div>` : ''}
     <div class="total-box"><div class="muted">ยอดที่ต้องชำระ</div><div class="v">${baht(total)} ฿</div></div>
     ${paidAlready ? `<div class="hint" style="margin-top:12px">ชำระแล้ว (${esc(b.pay_method || '')})</div>` : `
     <label class="l">ชำระโดย</label>
@@ -1445,16 +1490,13 @@ function billData(b, pay){
   const method = pay === null ? (b.pay_method || (paid ? 'ชำระแล้ว' : '')) : (pay === 'wallet' ? 'กระเป๋าเงิน' : pay);
   const w = walletOf(b.member_id);
   const walletAfter = method === 'กระเป๋าเงิน' ? (pay === null ? w.bal : w.bal - bl.total) : null;
-  const lines = [['ค่าห้อง ' + bl.n + ' วัน × ' + baht(bl.per) + ' ฿', bl.n * bl.per]];
-  if(bl.more) lines.push(['น้องเพิ่ม ' + bl.more + ' ตัว × ' + baht(bl.ex) + ' ฿ × ' + bl.n + ' วัน', bl.n * bl.ex * bl.more]);
-  if(Number(b.extra)) lines.push(['บริการเพิ่ม', Number(b.extra)]);
-  if(Number(b.discount)) lines.push(['ส่วนลด', -Number(b.discount)]);
+  const lines = billLines(b);
   return {
     hotel: s.hotel_name || 'Richa Cats Hotel', contact: [s.phone ? 'โทร ' + s.phone : '', s.line_oa ? 'LINE ' + s.line_oa : ''].filter(Boolean).join(' · '),
     id: b.booking_id, issued: dLong(DB.today), owner: o.name || '', cats: bkCats(b).map(c => c.name).join(', ') || '–',
     rooms: (roomsOf(b.room).join(' + ') || '–') + (b.room_type ? ' · ' + b.room_type : ''),
     stay: dLong(b.checkin_date) + ' ' + (b.checkin_time || s.checkin_time || '') + '  →  ' + dLong(b.checkout_date) + ' ' + (b.checkout_time || s.checkout_time || ''),
-    days: bl.n, lines, total: bl.total, paid, method, walletAfter
+    days: bl.n, unit: dayUnit(b), lines, total: bl.total, paid, method, walletAfter
   };
 }
 function billText(d){
@@ -1463,7 +1505,7 @@ function billText(d){
 👤 ${d.owner}
 🐈 ${d.cats}
 🏠 ห้อง ${d.rooms}
-📅 ${d.stay} (${d.days} วัน)
+📅 ${d.stay} (${d.days} ${d.unit})
 ${d.lines.map(l => '• ' + l[0] + '  ' + (l[1] < 0 ? '−' : '') + baht(Math.abs(l[1])) + ' ฿').join('\n')}
 💰 รวม ${baht(d.total)} บาท · ${d.paid ? 'ชำระแล้ว (' + d.method + ')' : 'ยังไม่ชำระ'}${d.walletAfter !== null ? '\nคงเหลือในกระเป๋า ' + baht(d.walletAfter) + ' บาท' : ''}
 ขอบคุณที่ไว้วางใจให้เราดูแลน้อง ๆ ค่ะ 🐾`;
@@ -1482,7 +1524,7 @@ async function billPng(d){
     });
     if(cur.trim()) out.push(cur.trim()); return out.length ? out : [''];
   };
-  const info = [['ลูกค้า', d.owner], ['น้องแมว', d.cats], ['ห้องพัก', d.rooms], ['เข้าพัก', d.stay + '  (' + d.days + ' วัน)']]
+  const info = [['ลูกค้า', d.owner], ['น้องแมว', d.cats], ['ห้องพัก', d.rooms], ['เข้าพัก', d.stay + '  (' + d.days + ' ' + d.unit + ')']]
     .map(([k, v]) => [k, wrap(v, '500 22px ' + F, W - P * 2 - 120)]);
   const H = 200 + 70 + info.reduce((t, x) => t + x[1].length * 32 + 12, 0) + 30 + d.lines.length * 40 + 120 + (d.walletAfter !== null ? 34 : 0) + 120;
   const cv = document.createElement('canvas'); cv.width = W * S; cv.height = H * S;
@@ -1675,10 +1717,10 @@ function vbars(list, fmt, opts){
 function histTable(list, showRoom){
   if(!list.length) return '<div class="empty">ไม่มีรายการ</div>';
   const rows = list.map(b => { const cs = bkCats(b).map(c => c.name).join(', ') || '–'; return {b, cs, o: owner(b.member_id).name}; });
-  return `<div class="tbl-wrap trows"><table class="t"><thead><tr><th>เข้า → ออก</th><th>ลูกค้า / น้องแมว</th>${showRoom ? '<th>ห้อง</th>' : ''}<th class="num">วัน</th><th class="num">ยอด (฿)</th><th>สถานะ</th><th>ชำระ</th></tr></thead><tbody>
+  return `<div class="tbl-wrap trows"><table class="t"><thead><tr><th>เข้า → ออก</th><th>ลูกค้า / น้องแมว</th>${showRoom ? '<th>ห้อง</th>' : ''}<th class="num">คืน/วัน</th><th class="num">ยอด (฿)</th><th>สถานะ</th><th>ชำระ</th></tr></thead><tbody>
     ${rows.map(x => `<tr class="clk" tabindex="0" onclick="openBooking('${esc(x.b.booking_id)}')" onkeydown="if(event.key==='Enter')this.click()"><td>${esc(dShort(x.b.checkin_date))} → ${esc(dShort(x.b.checkout_date))}</td><td>${esc(x.o)}<div class="muted small">${esc(x.cs)}</div></td>${showRoom ? `<td>${esc(roomsOf(x.b.room).join(' + ') || '–')}</td>` : ''}<td class="num">${units(x.b)}</td><td class="num">${baht(x.b.total)}</td><td>${esc(x.b.status)}</td><td>${paidTxt(x.b)}</td></tr>`).join('')}
   </tbody></table></div>
-  <div class="mrows">${rows.map(x => bookingRow(x.b, `<div class="s">${units(x.b)} วัน · ยอด ${baht(x.b.total)} ฿ · ${paidTxt(x.b)}</div>`)).join('')}</div>`;
+  <div class="mrows">${rows.map(x => bookingRow(x.b, `<div class="s">${units(x.b)} ${dayUnit(x.b)} · ยอด ${baht(x.b.total)} ฿ · ${paidTxt(x.b)}</div>`)).join('')}</div>`;
 }
 function renderReport(){
   if(ME.role !== 'admin'){ $('v-report').innerHTML = '<div class="card empty">เฉพาะแอดมิน</div>'; return; }
@@ -1751,7 +1793,9 @@ function renderReport(){
 
 // ---------- SETTINGS (admin)
 const SETTING_LABELS = [['hotel_name', 'ชื่อโรงแรม'], ['tagline', 'ข้อความใต้ชื่อ'], ['phone', 'เบอร์โทรโรงแรม'], ['line_oa', 'LINE โรงแรม'], ['checkin_time', 'เวลาเช็คอินปกติ'], ['checkout_time', 'เวลาเช็คเอาท์ปกติ'],
-  ['points_per', 'ใช้จ่ายกี่บาท = 1 แต้ม'], ['grace_hours', 'รับกลับช้าได้กี่ ชม. ไม่คิดเพิ่ม (1 วัน = 24 ชม.)'], ['analytics_keep_days', 'เก็บข้อมูลเข้าชมเว็บแบบละเอียด (วัน, อย่างน้อย 31)'], ['camera_link_base', 'ที่อยู่เว็บดูกล้อง (https://...)'], ['camera_max_devices', 'ลิงก์ดูกล้อง 1 ลิงก์ เปิดได้กี่เครื่อง (0 = ไม่จำกัด)'], ['line_notify', 'แจ้งเตือน LINE เมื่อมีคำขอจองจากเว็บ (Y = เปิด, N = ปิด)'], ['amenities', 'สิ่งที่รวมในราคา (คั่นด้วย ,)', 1], ['traits', 'ตัวเลือกนิสัย (คั่นด้วย ,)', 1], ['breeds', 'สายพันธุ์ (คั่นด้วย ,)', 1], ['register_note', 'ข้อความบนหน้าลงทะเบียน', 1], ['terms', 'ข้อความยินยอม', 1]];
+  ['points_per', 'ใช้จ่ายกี่บาท = 1 แต้ม'], ['open_time', 'เวลาเปิดรับ-ส่งน้อง'], ['close_time', 'เวลาปิดรับ-ส่งน้อง (นอกเวลาลูกค้าจองออนไลน์ไม่ได้)'], ['early_checkin_before', 'มาฝากก่อนเวลานี้ = Early Check-in'], ['early_fee_pct', 'ค่า Early Check-in (% ของราคาต่อคืน)'],
+  ['late_free_until', 'มารับไม่เกินเวลานี้ ไม่คิดเพิ่ม'], ['late_half_until', 'มารับถึงเวลานี้ = Late Check-out · หลังจากนี้ = +1 คืน'], ['late_fee_pct', 'ค่า Late Check-out (% ของราคาต่อคืน)'], ['cleaning_minutes', 'เวลาทำความสะอาดห้องหลังเช็คเอาท์ (นาที)'],
+  ['grace_hours', 'การจองแบบเดิม (ก่อนเปลี่ยนเป็นรายคืน): รับช้าได้กี่ ชม. ไม่คิดเพิ่ม'], ['analytics_keep_days', 'เก็บข้อมูลเข้าชมเว็บแบบละเอียด (วัน, อย่างน้อย 31)'], ['camera_link_base', 'ที่อยู่เว็บดูกล้อง (https://...)'], ['camera_max_devices', 'ลิงก์ดูกล้อง 1 ลิงก์ เปิดได้กี่เครื่อง (0 = ไม่จำกัด)'], ['line_notify', 'แจ้งเตือน LINE เมื่อมีคำขอจองจากเว็บ (Y = เปิด, N = ปิด)'], ['amenities', 'สิ่งที่รวมในราคา (คั่นด้วย ,)', 1], ['traits', 'ตัวเลือกนิสัย (คั่นด้วย ,)', 1], ['breeds', 'สายพันธุ์ (คั่นด้วย ,)', 1], ['register_note', 'ข้อความบนหน้าลงทะเบียน', 1], ['terms', 'ข้อความยินยอม', 1]];
 let roomDraft = null;
 // ---------- v8 live camera: room cameras, privacy pause, private viewing links (all access rules live in Code.gs + gateway)
 let CAMS = null;

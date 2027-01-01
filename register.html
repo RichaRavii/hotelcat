@@ -113,6 +113,10 @@
   .calc b{font-size:16.5px}
   .calc small{display:block;color:var(--muted);font-size:13.5px}
   .rule{font-size:14px;color:var(--muted);margin-top:12px;background:var(--bg);border-radius:10px;padding:8px 12px}
+  .tbadge{min-height:22px;margin-top:4px}.tbadge span{display:inline-block;border-radius:999px;padding:2px 10px;font-size:12.5px;font-weight:600}
+  .tb-early,.tb-late{color:#8A5100;background:#FCF0DC}.tb-night{color:#B42318;background:#FDE8E6}.tb-free{color:#176346;background:#E5F2EB}
+  .banner.warn{background:#FCF0DC;color:#7A4F12;border-color:#F1D9A8}
+  .bill{margin-top:8px;border-top:1px dashed var(--line,#E8DDD0);padding-top:8px}.bill div{display:flex;justify-content:space-between;gap:10px;padding:2px 0}.bill .tot{font-weight:700;font-size:16px;border-top:1px solid var(--line,#E8DDD0);margin-top:4px;padding-top:6px}
 
   /* step 2 */
   .chips{display:flex;flex-wrap:wrap;gap:8px}
@@ -206,6 +210,7 @@
       <li data-step="3"><button type="button">ตรวจสอบและส่ง</button></li>
     </ol>
     <div class="banner err" id="flow-error" role="alert" hidden></div>
+    <div class="banner warn" id="hours-banner" role="status" hidden></div>
 
     <!-- STEP 1 -->
     <section id="step1" aria-labelledby="h1s">
@@ -213,16 +218,16 @@
         <h2 id="h1s">วันเข้าพัก</h2>
         <div class="row3">
           <div><label class="l" for="ci-date">วันที่มาฝาก <span class="req">*</span></label><input type="date" id="ci-date" required></div>
-          <div><label class="l" for="ci-time">เวลา</label><input type="time" id="ci-time"></div>
+          <div><label class="l" for="ci-time">เวลามาฝาก</label><select id="ci-time"></select><div class="tbadge" id="ci-badge"></div></div>
         </div>
         <div class="row3">
           <div><label class="l" for="co-date">วันที่มารับกลับ <span class="req">*</span></label><input type="date" id="co-date" required></div>
-          <div><label class="l" for="co-time">เวลา</label><input type="time" id="co-time"></div>
+          <div><label class="l" for="co-time">เวลารับกลับ</label><select id="co-time"></select><div class="tbadge" id="co-badge"></div></div>
         </div>
         <label class="l" for="cat-count">จำนวนน้องที่มาฝาก <span class="req">*</span></label>
         <select id="cat-count"><option value="1">1 ตัว</option><option value="2">2 ตัว</option><option value="3">3 ตัว</option><option value="4">4 ตัว</option><option value="5">5 ตัว</option><option value="6">6 ตัว</option></select>
         <div class="err" id="e-date" role="alert"></div>
-        <div class="rule" id="rule">คิดค่าบริการเป็น <b>วัน</b> นับ 24 ชม. จากเวลามาฝาก</div>
+        <div class="rule" id="rule">คิดค่าบริการ <b>รายคืน</b> ตามจำนวนคืนที่พัก</div>
       </div>
       <div class="card">
         <h2>เลือกห้อง</h2>
@@ -335,7 +340,8 @@ const ERR = {
   bad_date:'วันที่ไม่ถูกต้อง', past_date:'วันมาฝากผ่านไปแล้ว', bad_range:'วันรับกลับต้องไม่ก่อนวันมาฝาก', too_long:'ฝากได้สูงสุด 180 วัน กรุณาติดต่อโรงแรม', too_far:'จองล่วงหน้าได้ไม่เกิน 1 ปี กรุณาติดต่อโรงแรม',
   need_consent:'กรุณาติ๊กยินยอม', busy:'ระบบมีผู้ใช้งานมาก กรุณาลองอีกครั้งใน 1 นาที', server:'ระบบขัดข้อง กรุณาลองใหม่ หรือทัก LINE',
   bad_room_type:'ประเภทห้องนี้ไม่มีแล้ว กรุณาเลือกใหม่', room_full:'ห้องที่เลือกเพิ่งเต็มระหว่างที่คุณกรอก ข้อมูลที่กรอกไว้ยังอยู่ครบ กรุณาเลือกวันหรือห้องใหม่',
-  closed:'ช่วงนี้ปิดรับจองออนไลน์ชั่วคราว ข้อมูลที่กรอกไว้ยังอยู่ครบ สอบถามทาง LINE ได้', too_many_cats:'จำนวนน้องเกินที่ห้องนี้รับได้ กรุณาเลือกห้องที่ใหญ่ขึ้น'
+  closed:'ช่วงนี้ปิดรับจองออนไลน์ชั่วคราว ข้อมูลที่กรอกไว้ยังอยู่ครบ สอบถามทาง LINE ได้', too_many_cats:'จำนวนน้องเกินที่ห้องนี้รับได้ กรุณาเลือกห้องที่ใหญ่ขึ้น',
+  bad_time:'เลือกเวลามาฝาก-รับกลับได้ทุก 30 นาที ในเวลาทำการเท่านั้น', past_time:'เวลามาฝากผ่านไปแล้ว กรุณาเลือกเวลาหลังจากนี้', outside_hours:'ตอนนี้นอกเวลาทำการ ส่งคำขอจองได้ในเวลาทำการ หรือทัก LINE ข้อมูลที่กรอกไว้ยังอยู่'
 };
 function call(body, signal){
   return new Promise((resolve, reject) => {
@@ -362,12 +368,74 @@ let roomType = null;                    // null = nothing picked yet, '' = let t
 let AV = null, avState = 'idle', avSeq = 0, avCtrl = null, avKey = '';
 let requestId = rid(24);                // one id per request: a retry after a timeout cannot create a second booking
 
-// 1 day = 24 h from drop-off; up to grace_hours late is free (same rule as the server)
-function units(a, ta, b, tb){
-  if(!a || !b) return -1;
-  const h = (Date.parse(b + 'T' + (tb || CFG.checkout_time || '12:00') + ':00Z') - Date.parse(a + 'T' + (ta || CFG.checkin_time || '12:00') + ':00Z')) / 3600000;
-  if(h <= 0) return 0;
-  const g = Number(CFG.grace_hours); return Math.max(1, Math.ceil((h - (isFinite(g) ? g : 4)) / 24 - 1e-9));
+// per-night billing with real times (same rules as Code.gs nightBill_): nights = date difference (min 1),
+// Early Check-in / Late Check-out / +1 night from the hotel's hours in CFG.hours
+const HRS = () => Object.assign({open:'08:00', close:'19:00', earlyBefore:'10:00', earlyPct:50, freeUntil:'13:00', halfUntil:'17:00', latePct:50, slot:30, clean:60}, CFG.hours || {});
+const minOf = t => { const m = /^(\d\d):(\d\d)$/.exec(String(t || '')); return m ? Number(m[1]) * 60 + Number(m[2]) : null; };
+const hhmm = m => String(Math.floor(m / 60)).padStart(2, '0') + ':' + String(m % 60).padStart(2, '0');
+function nightsOf(a, b){ if(!a || !b) return -1; if(b < a) return 0; return b === a ? 1 : Math.round((Date.parse(b + 'T00:00:00Z') - Date.parse(a + 'T00:00:00Z')) / 86400000); }
+function units(a, ta, b, tb){ const n = nightsOf(a, b); if(n < 0) return -1; if(a === b && minOf(tb) <= minOf(ta)) return 0; return n; }
+function feeKind(ta, tb, same){
+  const H = HRS(), e = !same && minOf(ta) < minOf(H.earlyBefore), co = minOf(tb);
+  const l = same || co <= minOf(H.freeUntil) ? '' : co <= minOf(H.halfUntil) ? 'late' : 'night';
+  return {early: e, late: l, free: !same && co > 12 * 60 && co <= minOf(H.freeUntil)};
+}
+function quote(t, c){
+  const a = $('ci-date').value, b = $('co-date').value, ta = $('ci-time').value, tb = $('co-time').value, n = units(a, ta, b, tb);
+  if(!t || n <= 0) return null;
+  const H = HRS(), nightly = Number(t.price) + Number(t.extra_cat || 0) * Math.max(0, c - 1), k = feeKind(ta, tb, a === b);
+  const early = k.early ? Math.round(nightly * H.earlyPct / 100) : 0, late = k.late === 'late' ? Math.round(nightly * H.latePct / 100) : k.late === 'night' ? nightly : 0;
+  return {n, nightly, early, late, lateKind: k.late, room: n * nightly, total: n * nightly + early + late};
+}
+function billHtml(q, t){
+  const H = HRS();
+  return `<div class="bill"><div><span>${esc(t.type)} ${q.n} คืน × ${baht(q.nightly)} บาท</span><span>${baht(q.room)} บาท</span></div>
+    ${q.early ? `<div><span>Early Check-in (ก่อน ${esc(H.earlyBefore)} น.) +${H.earlyPct}%</span><span>${baht(q.early)} บาท</span></div>` : ''}
+    ${q.late ? `<div><span>${q.lateKind === 'night' ? 'รับหลัง ' + esc(H.halfUntil) + ' น. +1 คืน' : 'Late Check-out +' + H.latePct + '%'}</span><span>${baht(q.late)} บาท</span></div>` : ''}
+    <div class="tot"><span>ยอดรวม</span><span>${baht(q.total)} บาท</span></div></div>`;
+}
+// 30-minute choices inside opening hours; the times the chosen room type cannot take are disabled
+function fillTimes(){
+  const H = HRS(), opts = [];
+  for(let m = minOf(H.open); m <= minOf(H.close); m += H.slot) opts.push(hhmm(m));
+  ['ci-time', 'co-time'].forEach(id => {
+    const el = $(id), cur = el.value || prefTimes[id === 'ci-time' ? 'ti' : 'to'] || '12:00';
+    el.innerHTML = opts.map(t => `<option value="${t}">${t} น.</option>`).join('');
+    el.value = opts.indexOf(cur) >= 0 ? cur : (opts.indexOf('12:00') >= 0 ? '12:00' : opts[0]);
+  });
+}
+function nowSlot(){ const t = new Intl.DateTimeFormat('en-GB', {timeZone:'Asia/Bangkok', hour:'2-digit', minute:'2-digit', hourCycle:'h23'}).format(new Date()); return minOf(t); }
+function fixPastTime(){                                   // booking for today: drop-off must be later than now
+  const el = $('ci-time');
+  [...el.options].forEach(o => { o.disabled = $('ci-date').value === bkkToday() && minOf(o.value) <= nowSlot(); });
+  if(el.selectedOptions[0] && el.selectedOptions[0].disabled){ const f = [...el.options].find(o => !o.disabled); if(f) el.value = f.value; }
+}
+function markTimes(){
+  const t = AV && roomType ? avInfo(roomType) : null;
+  const okCi = t && t.ci_ok ? t.ci_ok : null, okCo = t && t.co_ok ? t.co_ok : null;
+  [['ci-time', okCi], ['co-time', okCo]].forEach(([id, ok]) => {
+    [...$(id).options].forEach(o => {
+      const past = id === 'ci-time' && $('ci-date').value === bkkToday() && minOf(o.value) <= nowSlot();
+      const same = id === 'co-time' && $('co-date').value === $('ci-date').value && minOf(o.value) <= minOf($('ci-time').value);
+      const busy = ok && ok.indexOf(o.value) < 0 && !past && !same;
+      o.disabled = past || same || !!busy;
+      o.textContent = o.value + ' น.' + (busy ? ' (ห้องไม่ว่าง)' : '');
+    });
+  });
+  badges();
+}
+function badges(){
+  const a = $('ci-date').value, b = $('co-date').value, k = feeKind($('ci-time').value, $('co-time').value, a === b), H = HRS();
+  $('ci-badge').innerHTML = k.early ? `<span class="tb-early">Early Check-in +${H.earlyPct}%</span>` : '';
+  $('co-badge').innerHTML = k.late === 'late' ? `<span class="tb-late">Late Check-out +${H.latePct}%</span>` : k.late === 'night' ? '<span class="tb-night">+1 คืน</span>' : k.free ? '<span class="tb-free">ผ่อนผันฟรี</span>' : '';
+}
+function onlineOpen(){ const H = HRS(), m = nowSlot(); return m >= minOf(H.open) && m <= minOf(H.close); }
+function hoursBanner(){
+  const H = HRS(), open = AV && typeof AV.online_open === 'boolean' ? AV.online_open : onlineOpen();
+  const el = $('hours-banner');
+  el.hidden = open;
+  if(!open) el.innerHTML = `<span>ตอนนี้นอกเวลาทำการ (${esc(H.open)}–${esc(H.close)} น.) ดูห้องว่างได้ แต่ส่งคำขอจองได้ในเวลาทำการ หรือทักโรงแรมทาง LINE</span><a class="btn line" href="${LINE_URL}" target="_blank" rel="noopener" data-ev="line_click" data-pl="hours">ทัก LINE</a>`;
+  return open;
 }
 const catN = () => Number($('cat-count').value) || 1;
 const typeInfo = t => (CFG.room_types || []).find(x => x.type === t);
@@ -433,9 +501,10 @@ function dateError(){
   if(a < today) return 'วันมาฝากต้องเป็นวันนี้หรือหลังจากนี้';
   if(b < a) return 'วันรับกลับต้องไม่ก่อนวันมาฝาก';
   if(units(a, $('ci-time').value, b, $('co-time').value) <= 0) return 'เวลารับกลับต้องหลังเวลามาฝาก';
+  if(a === today && minOf($('ci-time').value) <= nowSlot()) return 'เวลามาฝากผ่านไปแล้ว กรุณาเลือกเวลาหลังจากนี้';
   return '';
 }
-function availKey(){ return [$('ci-date').value, $('co-date').value, catN()].join('|'); }
+function availKey(){ return [$('ci-date').value, $('ci-time').value, $('co-date').value, $('co-time').value, catN()].join('|'); }
 function checkAvail(force){
   const err = dateError();
   $('e-date').textContent = err; $('e-date').classList.toggle('on', !!err && !!($('ci-date').value || $('co-date').value));
@@ -449,7 +518,7 @@ function checkAvail(force){
   avCtrl = typeof AbortController === 'function' ? new AbortController() : null;
   avState = 'loading'; renderOpts();
   return call({action:'availability', checkin_date:$('ci-date').value, checkout_date:$('co-date').value, cat_count:catN(),
-    checkin_time:$('ci-time').value, checkout_time:$('co-time').value}, avCtrl && avCtrl.signal)
+    checkin_time:$('ci-time').value, checkout_time:$('co-time').value, with_slots:true}, avCtrl && avCtrl.signal)
     .then(r => {
       if(my !== avSeq) return AV;
       if(!r || !r.ok){ avState = 'error'; AV = null; $('e-date').textContent = ERR[r && r.error] || ''; $('e-date').classList.toggle('on', !!(r && ERR[r.error])); renderOpts(); return null; }
@@ -457,7 +526,7 @@ function checkAvail(force){
       const cur = roomType ? avInfo(roomType) : null;
       if(roomType && (!cur || !cur.bookable)) roomType = null;
       if(roomType === '' && !recommendOk()) roomType = null;
-      renderOpts(); renderSummary(); return AV;
+      renderOpts(); renderSummary(); markTimes(); hoursBanner(); return AV;
     })
     .catch(e => { if(my !== avSeq || (e && e.name === 'AbortError')) return AV; avState = 'error'; AV = null; renderOpts(); return null; });
 }
@@ -490,9 +559,9 @@ function renderOpts(){
       <input type="radio" name="room" value="${esc(t.type)}" ${on ? 'checked' : ''} ${ok ? '' : 'disabled'} aria-describedby="od-${i}">
       <span class="dot" aria-hidden="true"></span>
       <span class="ot"><b>${esc(t.type)}</b><small>อยู่ได้ 1–${esc(t.capacity)} ตัว${t.size ? ' · ' + esc(t.size) + ' ซม.' : ''}</small>
-        ${Number(t.extra_cat) ? `<small>น้องตัวที่ 2 ขึ้นไป +${baht(t.extra_cat)} บาท/ตัว/วัน</small>` : ''}
+        ${Number(t.extra_cat) ? `<small>น้องตัวที่ 2 ขึ้นไป +${baht(t.extra_cat)} บาท/ตัว/คืน</small>` : ''}
         <span id="od-${i}">${label && status !== 'idle' ? `<span class="badge b-${status}">${esc(label)}</span>` : ''}</span></span>
-      <span class="pr"><small>เริ่มต้น</small><b>${baht(t.price)}</b><small>บาท/วัน</small></span></label>`;
+      <span class="pr"><small>เริ่มต้น</small><b>${baht(t.price)}</b><small>บาท/คืน</small></span></label>`;
   }).join('') + (showing ? (() => { const ok = recommendOk(); return `<label class="opt${roomType === '' ? ' on' : ''}${ok ? '' : ' off'}">
       <input type="radio" name="room" value="" ${roomType === '' ? 'checked' : ''} ${ok ? '' : 'disabled'}>
       <span class="dot" aria-hidden="true"></span>
@@ -503,17 +572,17 @@ $('opts').addEventListener('change', e => {
   if(e.target.name !== 'room' || e.target.disabled) return;
   roomType = e.target.value; $('e-room').classList.remove('on');
   document.querySelectorAll('.opt').forEach(o => o.classList.toggle('on', o.querySelector('input').checked));
-  renderCalc(); renderSummary();
+  renderCalc(); renderSummary(); markTimes();
 });
 function calcHtml(){
   const a = $('ci-date').value, b = $('co-date').value, n = units(a, $('ci-time').value, b, $('co-time').value);
   if(n <= 0) return '';
   const t = roomType ? typeInfo(roomType) : null, c = catN();
-  const head = `${esc(fmtDate(a))} ${esc($('ci-time').value)} → ${esc(fmtDate(b))} ${esc($('co-time').value)} · <b>คิด ${n} วัน</b>`;
+  const head = `${esc(fmtDate(a))} ${esc($('ci-time').value)} น. → ${esc(fmtDate(b))} ${esc($('co-time').value)} น. · <b>${n} คืน</b>`;
   if(!t) return `<div class="calc">${head}${roomType === '' ? '<small>โรงแรมจะแจ้งราคาเมื่อยืนยันห้อง</small>' : ''}</div>`;
-  const extra = c > 1 && Number(t.extra_cat) ? ` + น้องเพิ่ม ${c - 1} ตัว × ${baht(t.extra_cat)}` : '';
-  return `<div class="calc">${head}<br>${esc(t.type)} ${baht(t.price)}${extra} บาท × ${n} วัน = <b>ประมาณ ${baht(priceOf(t, n, c))} บาท</b>
-    <small>ราคาโดยประมาณ คิดจริงตามเวลามาฝาก-รับกลับ โรงแรมจะยืนยันอีกครั้ง</small></div>`;
+  const q = quote(t, c);
+  const extra = c > 1 && Number(t.extra_cat) ? `<small>ราคาต่อคืนรวมน้องเพิ่ม ${c - 1} ตัว × ${baht(t.extra_cat)} บาท</small>` : '';
+  return `<div class="calc">${head}${billHtml(q, t)}${extra}<small>ราคาโดยประมาณ โรงแรมจะยืนยันอีกครั้ง · รับกลับจริงช้ากว่าที่จองคิดตามเวลาที่รับจริง</small></div>`;
 }
 function renderCalc(){ $('calc').innerHTML = calcHtml(); }
 function validStep1(show){
@@ -528,7 +597,8 @@ function validStep1(show){
 }
 ['ci-date','co-date','ci-time','co-time'].forEach(id => $(id).addEventListener('change', () => {
   if(id === 'ci-date' && $('ci-date').value){ $('co-date').min = $('ci-date').value; if(!$('co-date').value || $('co-date').value < $('ci-date').value) $('co-date').value = addDays($('ci-date').value, 1); }
-  flowError(''); checkAvail(); renderCalc(); renderSummary();
+  if(id === 'ci-date') fixPastTime();
+  flowError(''); markTimes(); checkAvail(); renderCalc(); renderSummary();
 }));
 $('cat-count').addEventListener('change', () => { flowError(''); syncCount(); checkAvail(); renderSummary(); });
 
@@ -667,7 +737,7 @@ function enterReview(){
   const rows = [
     ['มาฝาก', fmtDate(a) + ($('ci-time').value ? ' ' + $('ci-time').value + ' น.' : '')],
     ['รับกลับ', fmtDate(b) + ($('co-time').value ? ' ' + $('co-time').value + ' น.' : '')],
-    ['จำนวน', n + ' วัน (นับ 24 ชม.) · น้อง ' + catN() + ' ตัว'],
+    ['จำนวน', n + ' คืน · น้อง ' + catN() + ' ตัว'],
     ['ห้อง', roomType || 'ให้โรงแรมแนะนำ'],
     mode === 'quick' ? ['ลูกค้าเก่า', 'เบอร์ ' + $('q-phone').value.trim()] : ['เจ้าของ', $('o-name').value.trim() + ' · ' + $('o-phone').value.trim()],
     ['น้องแมว', names.join(', ')]
@@ -691,7 +761,8 @@ function enterReview(){
 function renderSummary(){
   const a = $('ci-date').value, b = $('co-date').value, n = units(a, $('ci-time').value, b, $('co-time').value);
   const t = roomType ? typeInfo(roomType) : null;
-  $('sum').innerHTML = n > 0 ? `<b>${catN()} ตัว · ${n} วัน</b><br>${esc(fmtDate(a))}${t ? ' · ~' + baht(priceOf(t, n, catN())) + ' บาท' : ''}` : `<b>ขั้นที่ ${step} จาก 3</b><br>เลือกวันเพื่อดูห้องว่าง`;
+  const q = t ? quote(t, catN()) : null;
+  $('sum').innerHTML = n > 0 ? `<b>${catN()} ตัว · ${n} คืน</b><br>${esc(fmtDate(a))}${q ? ' · ~' + baht(q.total) + ' บาท' : ''}` : `<b>ขั้นที่ ${step} จาก 3</b><br>เลือกวันเพื่อดูห้องว่าง`;
 }
 
 // ---------------------------------------------------------------- remember this device (owner + cats, no photos)
@@ -722,6 +793,7 @@ async function submitForm(){
   if(!validStep1(false)){ go(1); validStep1(true); return; }
   if(!validStep2(false)){ go(2); validStep2(true); return; }
   if(!$('c-care').checked){ $('e-care').classList.add('on'); $('c-care').focus(); return; }
+  if(!hoursBanner()){ flowError('ตอนนี้นอกเวลาทำการ ส่งคำขอจองได้ในเวลาทำการ หรือทัก LINE ข้อมูลที่กรอกไว้ยังอยู่'); return; }
   const booking = {checkin_date:$('ci-date').value, checkin_time:$('ci-time').value, checkout_date:$('co-date').value, checkout_time:$('co-time').value,
     room_type: roomType || '', note:$('b-note').value, consent_care:$('c-care').checked, consent_photo:$('c-photo').checked};
   const stats = window.RichaStats && window.RichaStats.meta ? window.RichaStats.meta() : null;
@@ -755,7 +827,7 @@ async function submitForm(){
       flowError(ERR[r.error] + alt, r.error === 'closed' ? ` <a class="btn line" href="${LINE_URL}" target="_blank" rel="noopener" data-ev="line_click" data-pl="room">ทัก LINE</a>` : '');
       return;
     }
-    if(!r || !r.ok){ flowError(ERR[r && r.error] || 'ส่งไม่สำเร็จ กรุณาลองใหม่ หรือทัก LINE'); if(r && /date|range|long|far/.test(r.error || '')) go(1); return; }
+    if(!r || !r.ok){ flowError(ERR[r && r.error] || 'ส่งไม่สำเร็จ กรุณาลองใหม่ หรือทัก LINE'); if(r && /date|range|long|far|time/.test(r.error || '')) go(1); if(r && r.error === 'outside_hours') hoursBanner(); return; }
     if(mode === 'new') remember();
     else { try{ const m = JSON.parse(localStorage.getItem(MEM_KEY) || 'null') || {owner:{}, cats:[]}; m.owner.phone = payload.phone; m.qNames = payload.cat_names; localStorage.setItem(MEM_KEY, JSON.stringify(m)); }catch(e){} }
     showDone(r, payload);
@@ -775,7 +847,7 @@ function showDone(r, p){
     [p.owner ? 'เจ้าของ' : 'ลูกค้าเก่า', p.owner ? p.owner.name : 'เบอร์ ' + p.phone], ['น้องแมว', names.join(', ')],
     ['มาฝาก', fmtDate(b.checkin_date) + (b.checkin_time ? ' ' + b.checkin_time + ' น.' : '')],
     ['รับกลับ', fmtDate(b.checkout_date) + (b.checkout_time ? ' ' + b.checkout_time + ' น.' : '')],
-    ['จำนวน', n + ' วัน (นับ 24 ชม.)'], ['ห้องที่ขอ', b.room_type || 'ให้โรงแรมแนะนำ']]
+    ['จำนวน', n + ' คืน'], ['ห้องที่ขอ', b.room_type || 'ให้โรงแรมแนะนำ']]
     .concat(r.total ? [['ราคาโดยประมาณ', baht(r.total) + ' บาท']] : []).concat([['สถานะ', 'รอโรงแรมยืนยัน']]);
   if(r.unknown && r.unknown.length) lines.push(['หมายเหตุ', 'ไม่พบชื่อ ' + r.unknown.join(', ') + ' ในข้อมูลเดิม แอดมินจะติดต่อขอข้อมูลน้องเพิ่ม']);
   $('d-lines').innerHTML = lines.map(l => `<div class="tline"><span>${esc(l[0])}</span><span>${esc(l[1])}</span></div>`).join('');
@@ -797,19 +869,18 @@ function applyConfig(c){
   CFG.room_types = Array.isArray(c.room_types) ? c.room_types : [];      // an empty list stays empty
   if(Number(c.version) > APP_VERSION) $('ver-banner').hidden = false;
   $('terms').textContent = c.terms || '';
-  if(c.checkin_time && !$('ci-time').value) $('ci-time').value = c.checkin_time;
-  if(c.checkout_time && !$('co-time').value) $('co-time').value = c.checkout_time;
+  fillTimes(); fixPastTime(); markTimes(); hoursBanner();
   let dl = document.getElementById('breeds');
   if(!dl){ dl = document.createElement('datalist'); dl.id = 'breeds'; document.body.appendChild(dl); }
   dl.innerHTML = (c.breeds || []).map(b => `<option value="${esc(b)}">`).join('');
-  const g = Number(c.grace_hours);
-  $('rule').innerHTML = `คิดค่าบริการเป็น <b>วัน</b> นับ 24 ชม. จากเวลามาฝาก` + (g > 0 ? ` · มารับช้ากว่าเวลาครบวันได้ไม่เกิน ${g} ชม. โดยไม่คิดเพิ่ม (เช่น ฝาก 12:00 รับพรุ่งนี้ ${String(12 + g).padStart(2, '0')}:00 = 1 วัน)` : '');
+  const H = HRS();
+  $('rule').innerHTML = `คิดค่าบริการ <b>รายคืน</b> · เปิดรับ-ส่งน้อง ${esc(H.open)}–${esc(H.close)} น.<br>มาฝาก ${esc(H.earlyBefore)}–${esc(H.close)} น. ราคาปกติ · ก่อน ${esc(H.earlyBefore)} น. Early Check-in +${H.earlyPct}%<br>มารับไม่เกิน ${esc(H.freeUntil)} น. ไม่คิดเพิ่ม · ถึง ${esc(H.halfUntil)} น. Late Check-out +${H.latePct}% · หลัง ${esc(H.halfUntil)} น. +1 คืน`;
   if(prefType !== null && !typeInfo(prefType)) prefType = null;            // a type passed in the link must exist
   if(prefType !== null && roomType === null) roomType = prefType;
   renderCats(); renderOpts(); renderSummary();
   checkAvail();
 }
-let prefType = null;
+let prefType = null, prefTimes = {};
 (function init(){
   const today = bkkToday();
   $('ci-date').min = today; $('co-date').min = today;
@@ -821,6 +892,7 @@ let prefType = null;
   if(n >= 1 && n <= 6 && Math.round(n) === n) $('cat-count').value = String(n);
   else if(cats.length) $('cat-count').value = String(Math.min(6, cats.length));
   if(q.has('type')) prefType = q.get('type');
+  ['ti', 'to'].forEach(k => { const v = q.get(k); if(/^\d\d:\d\d$/.test(v || '')) prefTimes[k] = v; });
   let start = 'new';
   try{ start = localStorage.getItem(MEM_KEY + '_mode') || 'new'; }catch(e){}
   if(q.get('mode') === 'quick' || /quick/i.test(location.hash)) start = 'quick';
