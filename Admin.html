@@ -586,8 +586,9 @@ function billLines(b){
   if(bl.more) L.push(['น้องเพิ่ม ' + bl.more + ' ตัว × ' + baht(bl.ex) + ' ฿ × ' + bl.n + ' ' + u, bl.n * bl.ex * bl.more]);
   if(bl.early) L.push(['Early Check-in (ก่อน ' + H.earlyBefore + ' น.) +' + H.earlyPct + '%', bl.early]);
   if(bl.late) L.push([bl.lateKind === 'night' ? 'รับหลัง ' + H.halfUntil + ' น. +1 คืน' : 'Late Check-out +' + H.latePct + '%', bl.late]);
-  if(Number(b.extra)) L.push(['บริการเพิ่ม', Number(b.extra)]);
+  if(Number(b.extra)) L.push(['บริการเพิ่ม' + (String(b.extra_note || '').trim() ? ' · ' + String(b.extra_note).trim() : ''), Number(b.extra)]);
   if(Number(b.discount)) L.push(['ส่วนลด', -Number(b.discount)]);
+  if(String(b.freebie || '').trim()) L.push(['🎁 ของแถม · ' + String(b.freebie).trim(), 0, 'free']);
   return L;
 }
 const TH_DOW = ['อา','จ','อ','พ','พฤ','ศ','ส'];
@@ -694,7 +695,7 @@ const APP_VERSION = 7;
 const ADMIN_BUILD = 90;
 const VER_LABEL = b => (b / 10).toFixed(1);
 const CHANGELOG = [
-  {v:90, d:'1 ม.ค. 70', items:['คิดค่าบริการรายคืน (การจองใหม่) · การจองเดิมยังคิด 24 ชม. จนจบ', 'Early Check-in (มาฝากก่อน 10:00) +50% · Late Check-out (รับ 13:01–17:00) +50% · รับหลัง 17:00 +1 คืน · ตั้งค่าได้ในหน้าตั้งค่า', 'เช็กห้องว่างตามเวลาจริง เว้นทำความสะอาด 60 นาที · เช็คอินไม่ได้ถ้าบ้านเดิมยังไม่เช็คเอาท์', 'เวลานอก 08:00–19:00 แอดมินเท่านั้นบันทึกได้ · หน้าเว็บปิดรับจองนอกเวลาทำการ', 'ป้าย Early/Late และรายการค่าใช้จ่ายในการจอง เช็คเอาท์ และบิล']},
+  {v:90, d:'1 ม.ค. 70', items:['คิดค่าบริการรายคืน (การจองใหม่) · การจองเดิมยังคิด 24 ชม. จนจบ', 'Early Check-in (มาฝากก่อน 10:00) +50% · Late Check-out (รับ 13:01–17:00) +50% · รับหลัง 17:00 +1 คืน · ตั้งค่าได้ในหน้าตั้งค่า', 'เช็กห้องว่างตามเวลาจริง เว้นทำความสะอาด 60 นาที · เช็คอินไม่ได้ถ้าบ้านเดิมยังไม่เช็คเอาท์', 'เวลานอก 08:00–19:00 แอดมินเท่านั้นบันทึกได้ · หน้าเว็บปิดรับจองนอกเวลาทำการ', 'ป้าย Early/Late และรายการค่าใช้จ่ายในการจอง เช็คเอาท์ และบิล', 'ช่อง "บริการเพิ่มคือค่าอะไร" และ "ของแถม" ขึ้นในบิลลูกค้า', 'หน้าแรกมีเครื่องคำนวณค่าบริการให้ลูกค้าลองเองก่อนจอง']},
   {v:89, d:'30 ธ.ค. 69', items:['เช็คเอาท์ 2 ขั้น: ตรวจบิลก่อน แล้วค่อยกดยืนยันบันทึกเงิน', 'ภาพใบสรุปค่าบริการ ส่งทาง LINE / บันทึกลงมือถือ / คัดลอกข้อความ · เปิดย้อนหลังได้จากการจองที่เช็คเอาท์แล้ว']},
   {v:88, d:'30 ธ.ค. 69', items:['ลิงก์ตัวอย่างกล้องสำหรับห้องว่าง ส่งให้ลูกค้าที่ยังไม่ได้จองดูได้ 1 / 3 / 24 ชม. · มีน้องเช็คอินห้องนั้นเมื่อไหร่ ลิงก์ปิดเองทันที']},
   {v:87, d:'29 ธ.ค. 69', items:['ห้องเดียวใส่น้องบ้านเดียวกันกี่ตัวก็ได้ (หลังบ้านเตือนแต่ไม่บล็อก) · คิดน้องเพิ่มตัวละตามราคาห้อง', 'ช่อง "จองเว็บได้ (ตัว/ห้อง)" ในตั้งค่าห้อง = จำนวนที่ลูกค้าจองผ่านเว็บได้']},
@@ -1330,14 +1331,16 @@ function openBooking(id, preset){
       <div class="form">
         <div><label class="l">ราคาห้อง/${dayUnit(f)} ${picked.length > 1 ? '(รวม ' + picked.length + ' ห้อง)' : ''} (฿)</label><input type="number" min="0" data-f="price_per_night" value="${esc(f.price_per_night)}"></div>
         <div><label class="l">น้องเพิ่ม (เกิน 1 ตัว/ห้อง) ฿/ตัว/${dayUnit(f)}</label><input type="number" min="0" data-f="extra_cat_price" value="${esc(f.extra_cat_price)}"></div>
-        <div><label class="l">ค่าบริการเพิ่ม (฿)</label><input type="number" min="0" data-f="extra" value="${esc(f.extra)}" placeholder="อาบน้ำ, อาหารพิเศษ"></div>
+        <div><label class="l">ค่าบริการเพิ่ม (฿)</label><input type="number" min="0" data-f="extra" value="${esc(f.extra)}" placeholder="0"></div>
         <div><label class="l">ส่วนลด (฿)</label><input type="number" min="0" data-f="discount" value="${esc(f.discount)}"></div>
+        <div class="full"><label class="l">บริการเพิ่มคือค่าอะไร <small class="muted">(ขึ้นในบิลลูกค้า)</small></label><input data-f="extra_note" value="${esc(f.extra_note || '')}" maxlength="200" placeholder="เช่น อาบน้ำ 300 + ตัดเล็บ 100 + อาหารเปียกเพิ่ม"></div>
+        <div class="full"><label class="l">🎁 ของแถม <small class="muted">(ขึ้นในบิลว่าฟรี)</small></label><input data-f="freebie" value="${esc(f.freebie || '')}" maxlength="200" placeholder="เช่น อาบน้ำฟรี 1 ครั้ง, ขนมแมว 1 ซอง"></div>
         <div><label class="l">การชำระเงิน</label><select data-f="paid">${[['', 'ยังไม่ชำระ'], ['มัดจำ', 'มัดจำแล้ว'], ['Y', 'ชำระครบแล้ว']].map(p => `<option value="${p[0]}"${f.paid === p[0] ? ' selected' : ''}>${p[1]}</option>`).join('')}</select></div>
         ${f.paid ? `<div class="full"><label class="l">ชำระโดย</label><input data-f="pay_method" value="${esc(f.pay_method)}" placeholder="เงินสด / โอน / กระเป๋าเงิน"></div>` : ''}
         <div class="full"><label class="l">โน้ตพนักงาน</label><textarea data-f="staff_note" placeholder="เช่น นำของเล่นมาเอง, ให้ยาหลังอาหารเช้า">${esc(f.staff_note)}</textarea></div>
         ${src ? '' : `<div class="full"><label class="l">สถานะเริ่มต้น</label><select data-f="status">${['ยืนยันแล้ว', 'รอยืนยัน', 'เข้าพัก'].map(s => `<option${f.status === s ? ' selected' : ''}>${s}</option>`).join('')}</select></div>`}
       </div>
-      <div class="total-box"><div><div class="muted small">${billLines(f).map(l => esc(l[0]) + ' ' + (l[1] < 0 ? '−' : '') + baht(Math.abs(l[1]))).join(' · ')}</div>${w ? `<div class="small muted">กระเป๋าเงินลูกค้า: <b class="${w.bal < total ? 'neg' : 'pos'}">${baht(w.bal)} ฿</b></div>` : ''}</div><div class="v">${baht(total)} ฿</div></div>
+      <div class="total-box"><div><div class="muted small">${billLines(f).map(l => esc(l[0]) + ' ' + (l[2] === 'free' ? 'ฟรี' : (l[1] < 0 ? '−' : '') + baht(Math.abs(l[1])))).join(' · ')}</div>${w ? `<div class="small muted">กระเป๋าเงินลูกค้า: <b class="${w.bal < total ? 'neg' : 'pos'}">${baht(w.bal)} ฿</b></div>` : ''}</div><div class="v">${baht(total)} ฿</div></div>
       ${src ? `<div class="card" style="margin-top:16px"><h3>📷 รูประหว่างเข้าพัก <span class="count">${photos.length}</span></h3>
         <div class="row" style="margin-bottom:8px">${bkCats(src).map(c => `<button class="btn sec sm" onclick="openCat('${esc(c.cat_id)}','${esc(src.booking_id)}')">${avatar(c)} &nbsp;เพิ่มรูป ${esc(c.name)}</button>`).join('')}</div>
         ${photos.length ? `<div class="gallery">${photos.map(p => `<figure><img loading="lazy" src="${photoUrl(p.drive_id)}" onclick="lightbox('${esc(p.drive_id)}')"><figcaption>${esc((cat(p.cat_id) || {}).name || '')} ${esc(p.caption)}<br>${stamp(p.created_at)}</figcaption></figure>`).join('')}</div>` : '<div class="muted small">ยังไม่มีรูป — ส่งรูปให้เจ้าของผ่าน LINE ได้จากอัลบั้มนี้</div>'}
@@ -1446,7 +1449,7 @@ function openCheckout(id){
       <div><label class="l">เวลารับกลับจริง</label><input type="time" id="co-t" value="${esc(co.time)}"></div>
     </div>
     <dl class="kv" style="margin-top:10px"><dt>เข้าพัก</dt><dd>${dLong(b.checkin_date)} ${esc(b0.checkin_time || DB.settings.checkin_time || '')} → ${dLong(b.checkout_date)} ${esc(b.checkout_time)} · <b>คิด ${n} ${dayUnit(b)}</b> ${feeBadges(b)}</dd>
-    ${billLines(b).map(l => `<dt>${esc(l[0])}</dt><dd>${l[1] < 0 ? '− ' : ''}${baht(Math.abs(l[1]))} ฿</dd>`).join('')}</dl>
+    ${billLines(b).map(l => `<dt>${esc(l[0])}</dt><dd>${l[2] === 'free' ? 'ฟรี' : (l[1] < 0 ? '− ' : '') + baht(Math.abs(l[1])) + ' ฿'}</dd>`).join('')}</dl>
     ${n !== planned.n || bl.late !== planned.late ? `<div class="hint" style="margin-top:10px;background:var(--amber-soft);color:#7A4F12">จองไว้ ${planned.n} ${dayUnit(b)}${planned.late ? ' + ' + (planned.lateKind === 'night' ? '+1 คืน' : 'Late') : ''} · รับจริง ${n} ${dayUnit(b)}${bl.late ? ' + ' + (bl.lateKind === 'night' ? '+1 คืน' : 'Late') : ''} (ยอดเปลี่ยน ${bl.total - planned.total >= 0 ? '+' : '−'}${baht(Math.abs(bl.total - planned.total))} ฿)</div>` : ''}
     <div class="total-box"><div class="muted">ยอดที่ต้องชำระ</div><div class="v">${baht(total)} ฿</div></div>
     ${paidAlready ? `<div class="hint" style="margin-top:12px">ชำระแล้ว (${esc(b.pay_method || '')})</div>` : `
@@ -1506,7 +1509,7 @@ function billText(d){
 🐈 ${d.cats}
 🏠 ห้อง ${d.rooms}
 📅 ${d.stay} (${d.days} ${d.unit})
-${d.lines.map(l => '• ' + l[0] + '  ' + (l[1] < 0 ? '−' : '') + baht(Math.abs(l[1])) + ' ฿').join('\n')}
+${d.lines.map(l => '• ' + l[0] + '  ' + (l[2] === 'free' ? 'ฟรี' : (l[1] < 0 ? '−' : '') + baht(Math.abs(l[1])) + ' ฿')).join('\n')}
 💰 รวม ${baht(d.total)} บาท · ${d.paid ? 'ชำระแล้ว (' + d.method + ')' : 'ยังไม่ชำระ'}${d.walletAfter !== null ? '\nคงเหลือในกระเป๋า ' + baht(d.walletAfter) + ' บาท' : ''}
 ขอบคุณที่ไว้วางใจให้เราดูแลน้อง ๆ ค่ะ 🐾`;
 }
@@ -1526,7 +1529,8 @@ async function billPng(d){
   };
   const info = [['ลูกค้า', d.owner], ['น้องแมว', d.cats], ['ห้องพัก', d.rooms], ['เข้าพัก', d.stay + '  (' + d.days + ' ' + d.unit + ')']]
     .map(([k, v]) => [k, wrap(v, '500 22px ' + F, W - P * 2 - 120)]);
-  const H = 200 + 70 + info.reduce((t, x) => t + x[1].length * 32 + 12, 0) + 30 + d.lines.length * 40 + 120 + (d.walletAfter !== null ? 34 : 0) + 120;
+  const money = d.lines.map(l => [wrap(l[0], '400 22px ' + F, W - P * 2 - 170), l[1], l[2]]);
+  const H = 200 + 70 + info.reduce((t, x) => t + x[1].length * 32 + 12, 0) + 30 + money.reduce((t, x) => t + (x[0].length - 1) * 30 + 40, 0) + 120 + (d.walletAfter !== null ? 34 : 0) + 120;
   const cv = document.createElement('canvas'); cv.width = W * S; cv.height = H * S;
   const c = cv.getContext('2d'); c.scale(S, S); c.textBaseline = 'alphabetic';
   c.fillStyle = '#FBF7F2'; c.fillRect(0, 0, W, H);
@@ -1547,10 +1551,11 @@ async function billPng(d){
     y += vs.length * 32 + 12;
   });
   y += 6; c.beginPath(); c.moveTo(P, y); c.lineTo(W - P, y); c.stroke(); y += 40;
-  d.lines.forEach(([label, amt]) => {
-    c.font = '400 22px ' + F; c.fillStyle = '#2B2118'; c.fillText(label, P, y);
-    c.textAlign = 'right'; c.fillStyle = amt < 0 ? '#B42318' : '#2B2118'; c.fillText((amt < 0 ? '−' : '') + baht(Math.abs(amt)) + ' ฿', W - P, y); c.textAlign = 'left';
-    y += 40;
+  money.forEach(([labels, amt, kind]) => {
+    c.font = '400 22px ' + F; c.fillStyle = kind === 'free' ? '#176346' : '#2B2118'; labels.forEach((t, k) => c.fillText(t, P, y + k * 30));
+    c.textAlign = 'right'; c.fillStyle = kind === 'free' ? '#176346' : amt < 0 ? '#B42318' : '#2B2118';
+    c.fillText(kind === 'free' ? 'ฟรี' : (amt < 0 ? '−' : '') + baht(Math.abs(amt)) + ' ฿', W - P, y); c.textAlign = 'left';
+    y += (labels.length - 1) * 30 + 40;
   });
   c.fillStyle = '#F3E6E8'; c.fillRect(P - 12, y - 10, W - P * 2 + 24, 76);
   c.fillStyle = '#8D2234'; c.font = '700 24px ' + F; c.fillText('รวมทั้งสิ้น', P + 6, y + 38);
